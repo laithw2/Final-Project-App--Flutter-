@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/user_model.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final AuthService authService;
+
+  const LoginScreen({super.key, required this.authService});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -46,10 +49,7 @@ class _LoginScreenState extends State<LoginScreen>
 
     setState(() => _isLoading = true);
 
-    // Simulate network delay
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    final user = MockAuthService.login(
+    final user = await widget.authService.login(
       _usernameController.text.trim(),
       _passwordController.text,
     );
@@ -58,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen>
     setState(() => _isLoading = false);
 
     if (user != null) {
-      final route = MockAuthService.getHomeRoute(user.role);
+      final route = AppUser.getHomeRoute(user.role);
       Navigator.pushReplacementNamed(context, route, arguments: user);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -69,9 +69,7 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           backgroundColor: const Color(0xFFBA1A1A),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -93,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
 
                     // Logo
                     Image.asset(
@@ -102,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen>
                       height: 180,
                       fit: BoxFit.contain,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 2),
 
                     // Title
                     Text(
@@ -110,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen>
                       style: GoogleFonts.manrope(
                         fontSize: 32,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF191C1E),
+                        color: const Color(0xFF005EA4),
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -163,9 +161,7 @@ class _LoginScreenState extends State<LoginScreen>
                           size: 20,
                         ),
                         onPressed: () {
-                          setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          );
+                          setState(() => _obscurePassword = !_obscurePassword);
                         },
                       ),
                     ),
@@ -180,17 +176,14 @@ class _LoginScreenState extends State<LoginScreen>
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFF005EA4),
-                              Color(0xFF0077CE),
-                            ],
+                            colors: [Color(0xFF005EA4), Color(0xFF0077CE)],
                           ),
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF005EA4).withValues(
-                                alpha: 0.3,
-                              ),
+                              color: const Color(
+                                0xFF005EA4,
+                              ).withValues(alpha: 0.3),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),
@@ -304,24 +297,15 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: Color(0xFF005EA4),
-            width: 2,
-          ),
+          borderSide: const BorderSide(color: Color(0xFF005EA4), width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: Color(0xFFBA1A1A),
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: Color(0xFFBA1A1A), width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: Color(0xFFBA1A1A),
-            width: 2,
-          ),
+          borderSide: const BorderSide(color: Color(0xFFBA1A1A), width: 2),
         ),
       ),
     );
@@ -351,10 +335,7 @@ class _LoginScreenState extends State<LoginScreen>
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Text(
         '·',
-        style: GoogleFonts.inter(
-          fontSize: 11,
-          color: const Color(0xFFC0C7D0),
-        ),
+        style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFC0C7D0)),
       ),
     );
   }

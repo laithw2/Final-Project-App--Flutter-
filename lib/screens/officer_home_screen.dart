@@ -7,7 +7,7 @@ class OfficerHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = ModalRoute.of(context)?.settings.arguments as MockUser?;
+    final user = ModalRoute.of(context)?.settings.arguments as AppUser?;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
