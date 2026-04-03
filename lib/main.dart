@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'services/mock_auth_service.dart';
+import 'services/api_auth_service.dart';
 import 'screens/login_screen.dart';
 import 'screens/officer_home_screen.dart';
 import 'screens/worker_home_screen.dart';
@@ -31,7 +31,7 @@ class MyApp extends StatelessWidget {
       ),
       initialRoute: '/login',
       routes: {
-        '/login': (context) => LoginScreen(authService: MockAuthService()),
+        '/login': (context) => LoginScreen(authService: ApiAuthService()),
         '/officer-home': (context) => const OfficerHomeScreen(),
         '/worker-home': (context) => const WorkerHomeScreen(),
         '/admin-home': (context) => const AdminHomeScreen(),
