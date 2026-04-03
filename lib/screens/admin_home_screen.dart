@@ -21,46 +21,46 @@ class _MockUserData {
 
 const _mockUsers = [
   _MockUserData(
-    name: 'Ahmed Mansour',
+    name: 'أحمد منصور',
     email: 'ahmed.mansour@salamtak.com',
-    role: 'Admin',
-    lastLogin: '2 hours ago',
-    avatarInitials: 'AM',
+    role: 'مدير',
+    lastLogin: 'منذ ساعتين',
+    avatarInitials: 'أم',
   ),
   _MockUserData(
-    name: 'Sarah Khalil',
+    name: 'سارة خليل',
     email: 's.khalil@salamtak.com',
-    role: 'Safety Officer',
-    lastLogin: '5 hours ago',
-    avatarInitials: 'SK',
+    role: 'مسؤول سلامة',
+    lastLogin: 'منذ 5 ساعات',
+    avatarInitials: 'سخ',
   ),
   _MockUserData(
-    name: 'Omar Mahmoud',
+    name: 'عمر محمود',
     email: 'o.mahmoud@salamtak.com',
-    role: 'Worker',
-    lastLogin: '1 day ago',
-    avatarInitials: 'OM',
+    role: 'عامل',
+    lastLogin: 'منذ يوم',
+    avatarInitials: 'عم',
   ),
   _MockUserData(
-    name: 'Laila Yassin',
+    name: 'ليلى ياسين',
     email: 'l.yassin@salamtak.com',
-    role: 'Worker',
-    lastLogin: '3 days ago',
-    avatarInitials: 'LY',
+    role: 'عامل',
+    lastLogin: 'منذ 3 أيام',
+    avatarInitials: 'لي',
   ),
   _MockUserData(
-    name: 'Khaled Nasser',
+    name: 'خالد ناصر',
     email: 'k.nasser@salamtak.com',
-    role: 'Safety Officer',
-    lastLogin: '12 hours ago',
-    avatarInitials: 'KN',
+    role: 'مسؤول سلامة',
+    lastLogin: 'منذ 12 ساعة',
+    avatarInitials: 'خن',
   ),
   _MockUserData(
-    name: 'Fatima Ali',
+    name: 'فاطمة علي',
     email: 'f.ali@salamtak.com',
-    role: 'Admin',
-    lastLogin: '30 min ago',
-    avatarInitials: 'FA',
+    role: 'مدير',
+    lastLogin: 'منذ 30 دقيقة',
+    avatarInitials: 'فع',
   ),
 ];
 
@@ -90,21 +90,25 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Widget build(BuildContext context) {
     final user = ModalRoute.of(context)?.settings.arguments as AppUser?;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FB),
-      body: SafeArea(
-        child: _currentNavIndex == 0
-            ? _buildUsersView(user)
-            : _buildProfileView(user),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F9FB),
+        body: SafeArea(
+          child: _currentNavIndex == 0
+              ? _buildUsersView(user)
+              : _buildProfileView(user),
+        ),
+        floatingActionButton: _currentNavIndex == 0
+            ? FloatingActionButton(
+                onPressed: () {},
+                backgroundColor: const Color(0xFF005EA4),
+                child:
+                    const Icon(Icons.person_add_outlined, color: Colors.white),
+              )
+            : null,
+        bottomNavigationBar: _buildBottomNav(),
       ),
-      floatingActionButton: _currentNavIndex == 0
-          ? FloatingActionButton(
-              onPressed: () {},
-              backgroundColor: const Color(0xFF005EA4),
-              child: const Icon(Icons.person_add_outlined, color: Colors.white),
-            )
-          : null,
-      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
@@ -114,19 +118,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Widget _buildUsersView(AppUser? user) {
     return CustomScrollView(
       slivers: [
-        // ── Header: Salamtak + logout ──
+        // ── Header: سلامتك + logout ──
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 24, 0),
             child: Row(
               children: [
                 Image.asset('images/logo.png', width: 32, height: 32),
                 const SizedBox(width: 8),
                 Text(
-                  'Salamtak',
-                  style: GoogleFonts.manrope(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                  'سلامتك',
+                  style: GoogleFonts.notoKufiArabic(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                     color: const Color(0xFF005EA4),
                   ),
                 ),
@@ -151,17 +155,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'User Management',
-                  style: GoogleFonts.manrope(
+                  'إدارة المستخدمين',
+                  style: GoogleFonts.notoKufiArabic(
                     fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: const Color(0xFF191C1E),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Manage organization access and security permissions',
-                  style: GoogleFonts.inter(
+                  'إدارة صلاحيات الوصول والأمان للمؤسسة',
+                  style: GoogleFonts.cairo(
                     fontSize: 13,
                     color: const Color(0xFF48626E),
                   ),
@@ -179,21 +183,25 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _buildStatCard(
-                    label: 'TOTAL\nUSERS',
-                    value: '124',
-                    icon: Icons.people_outline_rounded,
-                    iconBgColor: const Color(0xFFD3E4FF),
-                    iconColor: const Color(0xFF005EA4),
-                  )),
+                  Expanded(
+                    child: _buildStatCard(
+                      label: 'إجمالي\nالمستخدمين',
+                      value: '124',
+                      icon: Icons.people_outline_rounded,
+                      iconBgColor: const Color(0xFFD3E4FF),
+                      iconColor: const Color(0xFF005EA4),
+                    ),
+                  ),
                   const SizedBox(width: 12),
-                  Expanded(child: _buildStatCard(
-                    label: 'ADMINS',
-                    value: '12',
-                    icon: Icons.admin_panel_settings_outlined,
-                    iconBgColor: const Color(0xFFFFDDB3),
-                    iconColor: const Color(0xFF7F5300),
-                  )),
+                  Expanded(
+                    child: _buildStatCard(
+                      label: 'المديرون',
+                      value: '12',
+                      icon: Icons.admin_panel_settings_outlined,
+                      iconBgColor: const Color(0xFFFFDDB3),
+                      iconColor: const Color(0xFF7F5300),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -206,13 +214,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
             child: TextField(
               onChanged: (v) => setState(() => _searchQuery = v),
-              style: GoogleFonts.inter(
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+              style: GoogleFonts.cairo(
                 fontSize: 14,
                 color: const Color(0xFF191C1E),
               ),
               decoration: InputDecoration(
-                hintText: 'Search by name, email or role...',
-                hintStyle: GoogleFonts.inter(
+                hintText: 'البحث بالاسم أو البريد أو الدور...',
+                hintTextDirection: TextDirection.rtl,
+                hintStyle: GoogleFonts.cairo(
                   fontSize: 13,
                   color: const Color(0xFF717880),
                 ),
@@ -236,15 +247,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
                 onPressed: () => _showFilterSheet(context),
                 icon: const Icon(Icons.tune_rounded, size: 16),
                 label: Text(
-                  'Filters',
-                  style: GoogleFonts.inter(
+                  'تصفية',
+                  style: GoogleFonts.cairo(
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
@@ -324,20 +335,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.cairo(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF717880),
-                    letterSpacing: 0.5,
                     height: 1.3,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: GoogleFonts.manrope(
+                  style: GoogleFonts.notoKufiArabic(
                     fontSize: 26,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: const Color(0xFF191C1E),
                   ),
                 ),
@@ -379,8 +389,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 backgroundColor: const Color(0xFFD3E4FF),
                 child: Text(
                   u.avatarInitials,
-                  style: GoogleFonts.manrope(
-                    fontSize: 15,
+                  style: GoogleFonts.notoKufiArabic(
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF005EA4),
                   ),
@@ -394,8 +404,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   children: [
                     Text(
                       u.name,
-                      style: GoogleFonts.manrope(
-                        fontSize: 16,
+                      style: GoogleFonts.notoKufiArabic(
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF191C1E),
                       ),
@@ -403,7 +413,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     const SizedBox(height: 2),
                     Text(
                       u.email,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.cairo(
                         fontSize: 12,
                         color: const Color(0xFF717880),
                       ),
@@ -425,12 +435,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ROLE',
-                      style: GoogleFonts.inter(
+                      'الدور',
+                      style: GoogleFonts.cairo(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF717880),
-                        letterSpacing: 0.8,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -443,7 +452,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       ),
                       child: Text(
                         u.role,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.cairo(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: roleColor,
@@ -459,18 +468,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'LAST LOGIN',
-                      style: GoogleFonts.inter(
+                      'آخر تسجيل دخول',
+                      style: GoogleFonts.cairo(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF717880),
-                        letterSpacing: 0.8,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       u.lastLogin,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.cairo(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF191C1E),
@@ -498,19 +506,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             children: [
               _buildActionIcon(
                 icon: Icons.edit_outlined,
-                tooltip: 'Edit User',
+                tooltip: 'تعديل المستخدم',
                 onTap: () {},
               ),
               const SizedBox(width: 16),
               _buildActionIcon(
                 icon: Icons.lock_reset_rounded,
-                tooltip: 'Reset Password',
+                tooltip: 'إعادة تعيين كلمة المرور',
                 onTap: () {},
               ),
               const SizedBox(width: 16),
               _buildActionIcon(
                 icon: Icons.swap_horiz_rounded,
-                tooltip: 'Change Role',
+                tooltip: 'تغيير الدور',
                 onTap: () {},
               ),
             ],
@@ -541,11 +549,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
   Color _getRoleColor(String role) {
     switch (role) {
-      case 'Admin':
+      case 'مدير':
         return const Color(0xFF7F5300);
-      case 'Safety Officer':
+      case 'مسؤول سلامة':
         return const Color(0xFF005EA4);
-      case 'Worker':
+      case 'عامل':
         return const Color(0xFF48626E);
       default:
         return const Color(0xFF717880);
@@ -561,94 +569,95 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC0C7D0),
-                    borderRadius: BorderRadius.circular(2),
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFC0C7D0),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Filter Users',
-                style: GoogleFonts.manrope(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF191C1E),
+                const SizedBox(height: 20),
+                Text(
+                  'تصفية المستخدمين',
+                  style: GoogleFonts.notoKufiArabic(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF191C1E),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'BY ROLE',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF717880),
-                  letterSpacing: 0.8,
+                const SizedBox(height: 16),
+                Text(
+                  'حسب الدور',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF717880),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ['All', 'Admin', 'Safety Officer', 'Worker']
-                    .map((role) => FilterChip(
-                          label: Text(role),
-                          selected: false,
-                          onSelected: (_) => Navigator.pop(context),
-                          labelStyle: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          backgroundColor: const Color(0xFFF2F4F6),
-                          selectedColor: const Color(0xFFD3E4FF),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide.none,
-                          ),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'BY STATUS',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF717880),
-                  letterSpacing: 0.8,
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: ['الكل', 'مدير', 'مسؤول سلامة', 'عامل']
+                      .map((role) => FilterChip(
+                            label: Text(role),
+                            selected: false,
+                            onSelected: (_) => Navigator.pop(context),
+                            labelStyle: GoogleFonts.cairo(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            backgroundColor: const Color(0xFFF2F4F6),
+                            selectedColor: const Color(0xFFD3E4FF),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide.none,
+                            ),
+                          ))
+                      .toList(),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ['All', 'Active', 'Inactive']
-                    .map((status) => FilterChip(
-                          label: Text(status),
-                          selected: false,
-                          onSelected: (_) => Navigator.pop(context),
-                          labelStyle: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          backgroundColor: const Color(0xFFF2F4F6),
-                          selectedColor: const Color(0xFFD3E4FF),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide.none,
-                          ),
-                        ))
-                    .toList(),
-              ),
-            ],
+                const SizedBox(height: 16),
+                Text(
+                  'حسب الحالة',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF717880),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: ['الكل', 'نشط', 'غير نشط']
+                      .map((status) => FilterChip(
+                            label: Text(status),
+                            selected: false,
+                            onSelected: (_) => Navigator.pop(context),
+                            labelStyle: GoogleFonts.cairo(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            backgroundColor: const Color(0xFFF2F4F6),
+                            selectedColor: const Color(0xFFD3E4FF),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide.none,
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -677,8 +686,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            user?.displayName ?? 'Admin',
-            style: GoogleFonts.manrope(
+            user?.displayName ?? 'المدير',
+            style: GoogleFonts.notoKufiArabic(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF191C1E),
@@ -686,8 +695,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Profile — Coming Soon',
-            style: GoogleFonts.inter(
+            'الملف الشخصي — قريباً',
+            style: GoogleFonts.cairo(
               fontSize: 14,
               color: const Color(0xFF48626E),
             ),
@@ -721,13 +730,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               _buildNavItem(
                 icon: Icons.group_outlined,
                 activeIcon: Icons.group_rounded,
-                label: 'Users',
+                label: 'المستخدمون',
                 index: 0,
               ),
               _buildNavItem(
                 icon: Icons.account_circle_outlined,
                 activeIcon: Icons.account_circle_rounded,
-                label: 'Profile',
+                label: 'الملف الشخصي',
                 index: 1,
               ),
             ],
@@ -769,7 +778,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             const SizedBox(height: 4),
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.cairo(
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
                 color: isActive

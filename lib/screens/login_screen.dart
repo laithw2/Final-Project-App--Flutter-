@@ -19,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _rememberMe = false;
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
 
@@ -64,8 +65,9 @@ class _LoginScreenState extends State<LoginScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Invalid username or password',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+            'اسم المستخدم أو كلمة المرور غير صحيحة',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+            textDirection: TextDirection.rtl,
           ),
           backgroundColor: const Color(0xFFBA1A1A),
           behavior: SnackBarBehavior.floating,
@@ -78,174 +80,281 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FB),
-      body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 18),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F9FB),
+        body: SafeArea(
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 18),
 
-                    // Logo
-                    Image.asset(
-                      'images/logo.png',
-                      width: 180,
-                      height: 180,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 2),
-
-                    // Title
-                    Text(
-                      'Salamtak',
-                      style: GoogleFonts.manrope(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF005EA4),
-                        letterSpacing: -0.5,
+                      // Logo
+                      Image.asset(
+                        'images/logo.png',
+                        width: 180,
+                        height: 180,
+                        fit: BoxFit.contain,
                       ),
-                    ),
-                    const SizedBox(height: 6),
+                      const SizedBox(height: 2),
 
-                    // Subtitle
-                    Text(
-                      'Secure Portal Access',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                        color: const Color(0xFF48626E),
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 40),
-
-                    // Username field
-                    _buildTextField(
-                      controller: _usernameController,
-                      hintText: 'Username',
-                      icon: Icons.person_outline_rounded,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your username';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Password field
-                    _buildTextField(
-                      controller: _passwordController,
-                      hintText: 'Password',
-                      icon: Icons.lock_outline_rounded,
-                      obscureText: _obscurePassword,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your password';
-                        }
-                        return null;
-                      },
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          color: const Color(0xFF717880),
-                          size: 20,
+                      // Title — Arabic
+                      Text(
+                        'سلامتك',
+                        style: GoogleFonts.notoKufiArabic(
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF005EA4),
+                          letterSpacing: 0,
                         ),
-                        onPressed: () {
-                          setState(() => _obscurePassword = !_obscurePassword);
-                        },
                       ),
-                    ),
-                    const SizedBox(height: 32),
+                      const SizedBox(height: 6),
 
-                    // Sign In button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: DecoratedBox(
+                      // Subtitle — Arabic
+                      Text(
+                        'بوابة الوصول الآمن',
+                        style: GoogleFonts.cairo(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF48626E),
+                          letterSpacing: 0,
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+
+                      // ── Card container for form ──
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF005EA4), Color(0xFF0077CE)],
-                          ),
-                          borderRadius: BorderRadius.circular(12),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
                               color: const Color(
-                                0xFF005EA4,
-                              ).withValues(alpha: 0.3),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
+                                0xFF191C1E,
+                              ).withValues(alpha: 0.06),
+                              blurRadius: 32,
+                              offset: const Offset(0, 12),
                             ),
                           ],
                         ),
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _handleLogin,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Username label
+                            Text(
+                              'اسم المستخدم',
+                              style: GoogleFonts.cairo(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF41474F),
+                              ),
                             ),
-                          ),
-                          child: _isLoading
-                              ? const SizedBox(
+                            const SizedBox(height: 8),
+
+                            // Username field
+                            _buildTextField(
+                              controller: _usernameController,
+                              hintText: 'مثال: ahmed_ali',
+                              icon: Icons.person_outline_rounded,
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'يرجى إدخال اسم المستخدم';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Password label
+                            Text(
+                              'كلمة المرور',
+                              style: GoogleFonts.cairo(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF41474F),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+
+                            // Password field
+                            _buildTextField(
+                              controller: _passwordController,
+                              hintText: '••••••••',
+                              icon: Icons.lock_outline_rounded,
+                              obscureText: _obscurePassword,
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'يرجى إدخال كلمة المرور';
+                                }
+                                return null;
+                              },
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: const Color(0xFF717880),
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Remember me checkbox — Arabic
+                            Row(
+                              children: [
+                                const Spacer(),
+                                SizedBox(
                                   width: 22,
                                   height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  'Sign In',
-                                  style: GoogleFonts.manrope(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    letterSpacing: 0.5,
+                                  child: Checkbox(
+                                    value: _rememberMe,
+                                    onChanged: (value) {
+                                      setState(
+                                        () => _rememberMe = value ?? false,
+                                      );
+                                    },
+                                    activeColor: const Color(0xFF005EA4),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    side: const BorderSide(
+                                      color: Color(0xFFC0C7D0),
+                                      width: 1.5,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() => _rememberMe = !_rememberMe);
+                                  },
+                                  child: Text(
+                                    'تذكرني',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF41474F),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Sign In button — Arabic
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFF005EA4),
+                                      Color(0xFF0077CE),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(26),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(
+                                        0xFF005EA4,
+                                      ).withValues(alpha: 0.3),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: ElevatedButton(
+                                  onPressed: _isLoading ? null : _handleLogin,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(26),
+                                    ),
+                                  ),
+                                  child: _isLoading
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              'تسجيل الدخول',
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                                letterSpacing: 0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 48),
+                      const SizedBox(height: 48),
 
-                    // Footer
-                    Text(
-                      'ATMOSPHERIC PRECISION © 2024',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFFC0C7D0),
-                        letterSpacing: 1.2,
+                      // Footer — Arabic
+                      Text(
+                        'Salamtak © 2026',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFFC0C7D0),
+                          letterSpacing: 0,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
+                      const SizedBox(height: 8),
 
-                    // Footer links
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _buildFooterLink('Privacy Policy'),
-                        _buildDot(),
-                        _buildFooterLink('Terms of Service'),
-                        _buildDot(),
-                        _buildFooterLink('Help Center'),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                  ],
+                      // Footer links — Arabic
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _buildFooterLink('سياسة الخصوصية'),
+                          _buildDot(),
+                          _buildFooterLink('شروط الخدمة'),
+                          _buildDot(),
+                          _buildFooterLink('مركز المساعدة'),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -267,18 +376,23 @@ class _LoginScreenState extends State<LoginScreen>
       controller: controller,
       obscureText: obscureText,
       validator: validator,
-      style: GoogleFonts.inter(
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.right,
+      style: GoogleFonts.cairo(
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: const Color(0xFF191C1E),
       ),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: GoogleFonts.inter(
+        hintTextDirection: TextDirection.rtl,
+        hintStyle: GoogleFonts.cairo(
           fontSize: 15,
           fontWeight: FontWeight.w400,
           color: const Color(0xFF717880),
         ),
+        // In RTL: prefixIcon appears on the right, suffixIcon on the left
+        // We want the icon on the right side (leading in RTL)
         prefixIcon: Icon(icon, color: const Color(0xFF717880), size: 20),
         suffixIcon: suffixIcon,
         filled: true,
@@ -307,6 +421,11 @@ class _LoginScreenState extends State<LoginScreen>
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFBA1A1A), width: 2),
         ),
+        errorStyle: GoogleFonts.cairo(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: const Color(0xFFBA1A1A),
+        ),
       ),
     );
   }
@@ -321,7 +440,7 @@ class _LoginScreenState extends State<LoginScreen>
       ),
       child: Text(
         text,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.cairo(
           fontSize: 11,
           fontWeight: FontWeight.w400,
           color: const Color(0xFF717880),
@@ -335,7 +454,7 @@ class _LoginScreenState extends State<LoginScreen>
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Text(
         '·',
-        style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFC0C7D0)),
+        style: GoogleFonts.cairo(fontSize: 11, color: const Color(0xFFC0C7D0)),
       ),
     );
   }
