@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/user_model.dart';
+import 'admin_add_user_screen.dart';
 
 // ── Mock data for Admin - Users screen ──
 class _MockUserData {
@@ -101,7 +102,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         ),
         floatingActionButton: _currentNavIndex == 0
             ? FloatingActionButton(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AdminAddUserScreen(),
+                    ),
+                  );
+                },
                 backgroundColor: const Color(0xFF005EA4),
                 child:
                     const Icon(Icons.person_add_outlined, color: Colors.white),
