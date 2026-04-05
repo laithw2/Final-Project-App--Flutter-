@@ -567,21 +567,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
               _buildActionIcon(
-                icon: Icons.edit_outlined,
-                tooltip: 'تعديل المستخدم',
-                onTap: () {},
-              ),
-              const SizedBox(width: 16),
-              _buildActionIcon(
-                icon: Icons.lock_reset_rounded,
-                tooltip: 'إعادة تعيين كلمة المرور',
-                onTap: () {},
-              ),
-              const SizedBox(width: 16),
-              _buildActionIcon(
                 icon: Icons.swap_horiz_rounded,
                 tooltip: 'تغيير الدور',
-                onTap: () {},
+                onTap: () => _showChangeRoleSheet(u),
+              ),
+              const SizedBox(width: 16),
+              _buildActionIcon(
+                icon: Icons.delete_outline_rounded,
+                tooltip: 'حذف المستخدم',
+                onTap: () => _showDeleteConfirmation(u),
+                color: const Color(0xFFBA1A1A),
               ),
             ],
           ),
@@ -594,6 +589,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
+    Color color = const Color(0xFF717880),
   }) {
     return Tooltip(
       message: tooltip,
@@ -602,9 +598,386 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: Icon(icon, size: 20, color: const Color(0xFF717880)),
+          child: Icon(icon, size: 20, color: color),
         ),
       ),
+    );
+  }
+
+  // ══════════════════════════════════════
+  //  CHANGE ROLE BOTTOM SHEET
+  // ══════════════════════════════════════
+  void _showChangeRoleSheet(ApiUser user) {
+    int selectedLevel = user.intLevel;
+    bool isUpdating = false;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC0C7D0),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: const Color(0xFFD3E4FF),
+                          child: Text(
+                            user.avatarInitials,
+                            style: GoogleFonts.notoKufiArabic(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF005EA4),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.txtName,
+                                style: GoogleFonts.notoKufiArabic(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF191C1E),
+                                ),
+                              ),
+                              Text(
+                                '@${user.username}',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12,
+                                  color: const Color(0xFF717880),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'تغيير الدور',
+                      style: GoogleFonts.notoKufiArabic(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF191C1E),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'اختر الدور الجديد لهذا المستخدم',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        color: const Color(0xFF717880),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ..._buildRoleOptions(selectedLevel, (newLevel) {
+                      setSheetState(() => selectedLevel = newLevel);
+                    }),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: selectedLevel != user.intLevel
+                              ? const LinearGradient(
+                                  colors: [Color(0xFF005EA4), Color(0xFF0077CE)],
+                                )
+                              : null,
+                          color: selectedLevel == user.intLevel
+                              ? const Color(0xFFF2F4F6)
+                              : null,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: ElevatedButton(
+                          onPressed: (selectedLevel == user.intLevel || isUpdating)
+                              ? null
+                              : () async {
+                                  setSheetState(() => isUpdating = true);
+                                  try {
+                                    await UserApiService.updateUserRole(
+                                      token: _currentUser?.token ?? '',
+                                      username: user.username,
+                                      newRole: selectedLevel,
+                                    );
+                                    if (!mounted) return;
+                                    Navigator.pop(ctx);
+                                    _fetchUsers();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('تم تحديث الدور بنجاح',
+                                            style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                                            textDirection: TextDirection.rtl),
+                                        backgroundColor: const Color(0xFF005EA4),
+                                        behavior: SnackBarBehavior.floating,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        margin: const EdgeInsets.all(16),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    setSheetState(() => isUpdating = false);
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('فشل في تحديث الدور. حاول مرة أخرى.',
+                                            style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                                            textDirection: TextDirection.rtl),
+                                        backgroundColor: const Color(0xFFBA1A1A),
+                                        behavior: SnackBarBehavior.floating,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        margin: const EdgeInsets.all(16),
+                                      ),
+                                    );
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            disabledBackgroundColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: isUpdating
+                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                              : Text(
+                                  'حفظ التغييرات',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: selectedLevel != user.intLevel ? Colors.white : const Color(0xFF717880),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildRoleOptions(int selectedLevel, ValueChanged<int> onChanged) {
+    final roles = [
+      {'level': 0, 'label': 'مدير', 'icon': Icons.admin_panel_settings_outlined, 'desc': 'صلاحيات كاملة للإدارة'},
+      {'level': 1, 'label': 'مسؤول سلامة', 'icon': Icons.shield_outlined, 'desc': 'إدارة تقارير السلامة والتنبيهات'},
+      {'level': 2, 'label': 'عامل', 'icon': Icons.engineering_outlined, 'desc': 'عرض التعليمات والالتزام بالسلامة'},
+    ];
+
+    return roles.map((role) {
+      final level = role['level'] as int;
+      final isSelected = level == selectedLevel;
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: GestureDetector(
+          onTap: () => onChanged(level),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF005EA4).withValues(alpha: 0.06) : const Color(0xFFF7F9FB),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isSelected ? const Color(0xFF005EA4) : const Color(0xFFE6E8EA),
+                width: isSelected ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFD3E4FF) : const Color(0xFFF2F4F6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(role['icon'] as IconData, size: 20,
+                      color: isSelected ? const Color(0xFF005EA4) : const Color(0xFF717880)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(role['label'] as String,
+                          style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w700,
+                              color: isSelected ? const Color(0xFF005EA4) : const Color(0xFF191C1E))),
+                      Text(role['desc'] as String,
+                          style: GoogleFonts.cairo(fontSize: 11, color: const Color(0xFF717880))),
+                    ],
+                  ),
+                ),
+                Icon(
+                  isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  size: 22,
+                  color: isSelected ? const Color(0xFF005EA4) : const Color(0xFFC0C7D0),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }).toList();
+  }
+
+  // ══════════════════════════════════════
+  //  DELETE CONFIRMATION DIALOG
+  // ══════════════════════════════════════
+  void _showDeleteConfirmation(ApiUser user) {
+    bool isDeleting = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFBA1A1A).withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.delete_forever_rounded, size: 36, color: Color(0xFFBA1A1A)),
+                    ),
+                    const SizedBox(height: 20),
+                    Text('حذف المستخدم',
+                        style: GoogleFonts.notoKufiArabic(fontSize: 18, fontWeight: FontWeight.w700, color: const Color(0xFF191C1E))),
+                    const SizedBox(height: 8),
+                    RichText(
+                      textAlign: TextAlign.center,
+                      textDirection: TextDirection.rtl,
+                      text: TextSpan(
+                        style: GoogleFonts.cairo(fontSize: 13, color: const Color(0xFF48626E), height: 1.5),
+                        children: [
+                          const TextSpan(text: 'هل أنت متأكد من حذف '),
+                          TextSpan(text: user.txtName,
+                              style: GoogleFonts.cairo(fontWeight: FontWeight.w700, color: const Color(0xFF191C1E))),
+                          const TextSpan(text: '؟\nلا يمكن التراجع عن هذا الإجراء.'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 46,
+                          child: OutlinedButton(
+                            onPressed: isDeleting ? null : () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF48626E),
+                              side: const BorderSide(color: Color(0xFFC0C7D0)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: Text('إلغاء', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: 46,
+                          child: ElevatedButton(
+                            onPressed: isDeleting
+                                ? null
+                                : () async {
+                                    setDialogState(() => isDeleting = true);
+                                    try {
+                                      await UserApiService.deleteUser(
+                                        token: _currentUser?.token ?? '',
+                                        username: user.username,
+                                      );
+                                      if (!mounted) return;
+                                      Navigator.pop(ctx);
+                                      _fetchUsers();
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('تم حذف المستخدم بنجاح',
+                                              style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                                              textDirection: TextDirection.rtl),
+                                          backgroundColor: const Color(0xFF005EA4),
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                          margin: const EdgeInsets.all(16),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      setDialogState(() => isDeleting = false);
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('فشل في حذف المستخدم. حاول مرة أخرى.',
+                                              style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                                              textDirection: TextDirection.rtl),
+                                          backgroundColor: const Color(0xFFBA1A1A),
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                          margin: const EdgeInsets.all(16),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFBA1A1A),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: isDeleting
+                                ? const SizedBox(width: 20, height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                                : Text('حذف', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

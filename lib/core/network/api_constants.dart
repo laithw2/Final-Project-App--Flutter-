@@ -7,6 +7,9 @@ class ApiConstants {
   // Auth
   static const String loginPath = '/auth/login';
 
-  // Users (GET = list, POST = create)
+  // Users (GET = list, POST = create, DELETE = remove)
   static const String usersPath = '/users';
+
+  // Update user role
+  static const String updateRolePath = '/users/updateRole';
 }

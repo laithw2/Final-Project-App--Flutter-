@@ -123,4 +123,44 @@ class UserApiService {
 
     throw Exception('Failed to create user (${response.statusCode})');
   }
+
+  /// Deletes a user by username via DELETE /users?username=
+  static Future<void> deleteUser({
+    required String token,
+    required String username,
+  }) async {
+    final response = await http.delete(
+      Uri.parse(
+          '${ApiConstants.baseUrl}${ApiConstants.usersPath}?username=$username'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw Exception('Failed to delete user (${response.statusCode})');
+    }
+  }
+
+  /// Updates a user's role via PUT /users/updateRole?newRole=&userName=
+  /// [newRole]: 0 = مدير, 1 = مسؤول سلامة, 2 = عامل
+  static Future<void> updateUserRole({
+    required String token,
+    required String username,
+    required int newRole,
+  }) async {
+    final response = await http.put(
+      Uri.parse(
+          '${ApiConstants.baseUrl}${ApiConstants.updateRolePath}?newRole=$newRole&userName=$username'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update role (${response.statusCode})');
+    }
+  }
 }
