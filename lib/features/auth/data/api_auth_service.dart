@@ -1,17 +1,16 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../models/user_model.dart';
+import '../../../core/models/user_model.dart';
+import '../../../core/network/api_constants.dart';
 import 'auth_service.dart';
 
 /// Real API implementation that calls the backend login endpoint.
 class ApiAuthService implements AuthService {
-  static const String _baseUrl = 'http://62.84.179.155:8080';
-
   @override
   Future<AppUser?> login(String username, String password) async {
     try {
       final response = await http.post(
-        Uri.parse('$_baseUrl/auth/login'),
+        Uri.parse('${ApiConstants.baseUrl}${ApiConstants.loginPath}'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'username': username,
