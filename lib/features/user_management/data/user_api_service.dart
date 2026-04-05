@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../../../core/network/api_constants.dart';
 
@@ -9,27 +10,45 @@ class ApiUser {
   final String username;
   final int intLevel;
   final String? imgImage;
+  final Uint8List? imageBytes;
   final bool userStatus;
 
-  const ApiUser({
+  ApiUser({
     required this.txtId,
     required this.txtName,
     required this.username,
     required this.intLevel,
     this.imgImage,
+    this.imageBytes,
     required this.userStatus,
   });
 
   factory ApiUser.fromJson(Map<String, dynamic> json) {
+    final imgStr = json['imgImage'] as String?;
+
+    // Decode Base64 → bytes once at parse time
+    Uint8List? decodedBytes;
+    if (imgStr != null && imgStr.isNotEmpty) {
+      try {
+        decodedBytes = base64Decode(imgStr);
+      } catch (_) {
+        decodedBytes = null;
+      }
+    }
+
     return ApiUser(
       txtId: json['txtId'] as String? ?? '',
       txtName: json['txtName'] as String? ?? '',
       username: json['username'] as String? ?? '',
       intLevel: json['intLevel'] as int? ?? 2,
-      imgImage: json['imgImage'] as String?,
+      imgImage: imgStr,
+      imageBytes: decodedBytes,
       userStatus: json['userStatus'] as bool? ?? false,
     );
   }
+
+  /// Whether we have a valid decoded image
+  bool get hasImage => imageBytes != null && imageBytes!.isNotEmpty;
 
   /// 0 = مدير, 1 = مسؤول سلامة, 2 = عامل
   String get roleArabic {

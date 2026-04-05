@@ -435,14 +435,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: const Color(0xFFD3E4FF),
-                child: Text(
-                  u.avatarInitials,
-                  style: GoogleFonts.notoKufiArabic(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF005EA4),
-                  ),
-                ),
+                backgroundImage: u.hasImage
+                    ? MemoryImage(u.imageBytes!)
+                    : null,
+                child: u.hasImage
+                    ? null
+                    : Text(
+                        u.avatarInitials,
+                        style: GoogleFonts.notoKufiArabic(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF005EA4),
+                        ),
+                      ),
               ),
               const SizedBox(width: 14),
               Expanded(
