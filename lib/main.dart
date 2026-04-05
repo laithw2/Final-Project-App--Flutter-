@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'services/api_auth_service.dart';
-import 'screens/login_screen.dart';
-import 'screens/officer_home_screen.dart';
-import 'screens/worker_home_screen.dart';
-import 'screens/admin_home_screen.dart';
+import 'features/auth/data/api_auth_service.dart';
+import 'features/auth/presentation/login_screen.dart';
+import 'features/dashboard/presentation/officer_home_screen.dart';
+import 'features/dashboard/presentation/worker_home_screen.dart';
+import 'features/dashboard/presentation/admin_home_screen.dart';
 
 void main() {
   runApp(const MyApp());

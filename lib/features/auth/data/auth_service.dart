@@ -1,4 +1,4 @@
-import '../models/user_model.dart';
+import '../../../core/models/user_model.dart';
 
 /// Abstract auth contract. The UI depends ONLY on this interface.
 /// Swap implementations without touching any screen code.

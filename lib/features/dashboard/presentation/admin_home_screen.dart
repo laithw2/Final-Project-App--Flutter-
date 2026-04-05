@@ -1,64 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
-import '../models/user_model.dart';
-import 'admin_add_user_screen.dart';
-
-// ── API User model ──
-class ApiUser {
-  final String txtId;
-  final String txtName;
-  final String username;
-  final int intLevel;
-  final String? imgImage;
-  final bool userStatus;
-
-  const ApiUser({
-    required this.txtId,
-    required this.txtName,
-    required this.username,
-    required this.intLevel,
-    this.imgImage,
-    required this.userStatus,
-  });
-
-  factory ApiUser.fromJson(Map<String, dynamic> json) {
-    return ApiUser(
-      txtId: json['txtId'] as String? ?? '',
-      txtName: json['txtName'] as String? ?? '',
-      username: json['username'] as String? ?? '',
-      intLevel: json['intLevel'] as int? ?? 2,
-      imgImage: json['imgImage'] as String?,
-      userStatus: json['userStatus'] as bool? ?? false,
-    );
-  }
-
-  /// 0 = مدير, 1 = مسؤول سلامة, 2 = عامل
-  String get roleArabic {
-    switch (intLevel) {
-      case 0:
-        return 'مدير';
-      case 1:
-        return 'مسؤول سلامة';
-      case 2:
-        return 'عامل';
-      default:
-        return 'عامل';
-    }
-  }
-
-  /// First 2 characters of name for avatar initials
-  String get avatarInitials {
-    final parts = txtName.trim().split(' ');
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}';
-    }
-    return txtName.isNotEmpty ? txtName.substring(0, txtName.length.clamp(0, 2)) : '؟';
-  }
-
-  String get statusArabic => userStatus ? 'نشط' : 'غير نشط';
-}
+import '../../../core/models/user_model.dart';
+import '../../user_management/data/user_api_service.dart';
+import '../../user_management/presentation/admin_add_user_screen.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -96,28 +40,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
     try {
       final token = _currentUser?.token ?? '';
-      final response = await http.get(
-        Uri.parse('http://62.84.179.155:8080/users?limit=50&page=1'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
-
+      final users = await UserApiService.fetchUsers(token: token);
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        setState(() {
-          _users = data.map((e) => ApiUser.fromJson(e as Map<String, dynamic>)).toList();
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _errorMessage = 'فشل في تحميل البيانات (${response.statusCode})';
-          _isLoading = false;
-        });
-      }
+      setState(() {
+        _users = users;
+        _isLoading = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -157,10 +85,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const AdminAddUserScreen(),
+                      builder: (_) => AdminAddUserScreen(
+                        token: _currentUser?.token ?? '',
+                      ),
                     ),
                   );
-                  // Refresh after returning from add screen
                   _fetchUsers();
                 },
                 backgroundColor: const Color(0xFF005EA4),
@@ -179,7 +108,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Widget _buildUsersView() {
     return CustomScrollView(
       slivers: [
-        // ── Header: سلامتك + logout ──
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 24, 0),
@@ -208,7 +136,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── Section header ──
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
@@ -236,7 +163,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── Stat cards (real data) ──
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -269,7 +195,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── Search bar ──
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -303,7 +228,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── Filters button ──
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
@@ -334,7 +258,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── Content: loading / error / user list ──
         if (_isLoading)
           const SliverFillRemaining(
             child: Center(
@@ -487,7 +410,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   // ══════════════════════════════════════
-  //  USER CARD (real API data)
+  //  USER CARD
   // ══════════════════════════════════════
   Widget _buildUserCard(ApiUser u) {
     final roleColor = _getRoleColor(u.roleArabic);
@@ -507,7 +430,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
       child: Column(
         children: [
-          // ── Top row: avatar + name/username ──
           Row(
             children: [
               CircleAvatar(
@@ -546,7 +468,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   ],
                 ),
               ),
-              // Status badge
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -572,7 +493,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
           const SizedBox(height: 16),
 
-          // ── Middle row: ROLE + STATUS ──
           Row(
             children: [
               Expanded(
@@ -636,7 +556,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
           const SizedBox(height: 14),
 
-          // ── Divider ──
           Container(
             height: 1,
             color: const Color(0xFFF2F4F6),
@@ -644,7 +563,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
           const SizedBox(height: 10),
 
-          // ── Bottom row: action icons ──
           Row(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
@@ -672,7 +590,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  // ── Action icon button ──
   Widget _buildActionIcon({
     required IconData icon,
     required String tooltip,
@@ -704,7 +621,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
-  // ── Filters bottom sheet ──
   void _showFilterSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,

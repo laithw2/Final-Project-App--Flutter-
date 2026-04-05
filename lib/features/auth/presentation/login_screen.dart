@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../models/user_model.dart';
-import '../services/auth_service.dart';
+import '../../../core/models/user_model.dart';
+import '../data/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthService authService;
@@ -391,8 +391,6 @@ class _LoginScreenState extends State<LoginScreen>
           fontWeight: FontWeight.w400,
           color: const Color(0xFF717880),
         ),
-        // In RTL: prefixIcon appears on the right, suffixIcon on the left
-        // We want the icon on the right side (leading in RTL)
         prefixIcon: Icon(icon, color: const Color(0xFF717880), size: 20),
         suffixIcon: suffixIcon,
         filled: true,

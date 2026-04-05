@@ -1,10 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../data/user_api_service.dart';
 
 class AdminAddUserScreen extends StatefulWidget {
-  const AdminAddUserScreen({super.key});
+  final String token;
+
+  const AdminAddUserScreen({super.key, required this.token});
 
   @override
   State<AdminAddUserScreen> createState() => _AdminAddUserScreenState();
@@ -21,6 +25,7 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
   String _selectedRole = 'عامل';
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _isSubmitting = false;
   File? _pickedImage;
   final _imagePicker = ImagePicker();
 
@@ -51,7 +56,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 16, 24, 0),
                   child: Row(
                     children: [
-                      // Back button
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -119,7 +123,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                                 onTap: _pickImage,
                                 child: Stack(
                                   children: [
-                                    // Avatar circle
                                     Container(
                                       width: 110,
                                       height: 110,
@@ -128,7 +131,8 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                                         color: const Color(0xFFE6E8EA),
                                         image: _pickedImage != null
                                             ? DecorationImage(
-                                                image: FileImage(_pickedImage!),
+                                                image:
+                                                    FileImage(_pickedImage!),
                                                 fit: BoxFit.cover,
                                               )
                                             : null,
@@ -141,7 +145,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                                             )
                                           : null,
                                     ),
-                                    // + button overlay
                                     Positioned(
                                       bottom: 2,
                                       right: 2,
@@ -193,7 +196,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
 
                         _buildFormCard(
                           children: [
-                            // Full Name
                             _buildLabel('الاسم الكامل'),
                             const SizedBox(height: 8),
                             _buildTextField(
@@ -209,7 +211,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                             ),
                             const SizedBox(height: 20),
 
-                            // Username
                             _buildLabel('اسم المستخدم'),
                             const SizedBox(height: 8),
                             _buildTextField(
@@ -225,7 +226,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                             ),
                             const SizedBox(height: 20),
 
-                            // Phone
                             _buildLabel('رقم الهاتف'),
                             const SizedBox(height: 8),
                             _buildTextField(
@@ -267,7 +267,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                           children: [
                             _buildLabel('الدور'),
                             const SizedBox(height: 12),
-                            // Role selector chips
                             Wrap(
                               spacing: 10,
                               runSpacing: 10,
@@ -277,14 +276,16 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                                   onTap: () =>
                                       setState(() => _selectedRole = role),
                                   child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
+                                    duration:
+                                        const Duration(milliseconds: 200),
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 20, vertical: 12),
                                     decoration: BoxDecoration(
                                       color: isSelected
                                           ? const Color(0xFF005EA4)
                                           : const Color(0xFFF2F4F6),
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius:
+                                          BorderRadius.circular(12),
                                       border: Border.all(
                                         color: isSelected
                                             ? const Color(0xFF005EA4)
@@ -344,7 +345,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
 
                         _buildFormCard(
                           children: [
-                            // Password
                             _buildLabel('كلمة المرور'),
                             const SizedBox(height: 8),
                             _buildTextField(
@@ -375,7 +375,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                             ),
                             const SizedBox(height: 20),
 
-                            // Confirm Password
                             _buildLabel('تأكيد كلمة المرور'),
                             const SizedBox(height: 8),
                             _buildTextField(
@@ -436,11 +435,20 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
                               ],
                             ),
                             child: ElevatedButton.icon(
-                              onPressed: _handleSubmit,
-                              icon: const Icon(Icons.person_add_rounded,
-                                  color: Colors.white, size: 20),
+                              onPressed: _isSubmitting ? null : _handleSubmit,
+                              icon: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.person_add_rounded,
+                                      color: Colors.white, size: 20),
                               label: Text(
-                                'إنشاء المستخدم',
+                                _isSubmitting ? 'جاري الإنشاء...' : 'إنشاء المستخدم',
                                 style: GoogleFonts.cairo(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
@@ -460,7 +468,6 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
 
                         const SizedBox(height: 16),
 
-                        // Cancel button
                         SizedBox(
                           width: double.infinity,
                           height: 48,
@@ -722,23 +729,79 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
     }
   }
 
-  void _handleSubmit() {
+  /// Maps Arabic role label → API level int.
+  int _getRoleLevel(String role) {
+    switch (role) {
+      case 'مدير':
+        return 0;
+      case 'مسؤول سلامة':
+        return 1;
+      case 'عامل':
+        return 2;
+      default:
+        return 2;
+    }
+  }
+
+  Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // TODO: Call API to create user
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'تم إنشاء المستخدم بنجاح',
-          style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
-          textDirection: TextDirection.rtl,
+    setState(() => _isSubmitting = true);
+
+    try {
+      // Convert image to Base64 if selected
+      String? imgBase64;
+      if (_pickedImage != null) {
+        final bytes = await _pickedImage!.readAsBytes();
+        imgBase64 = base64Encode(bytes);
+      }
+
+      await UserApiService.createUser(
+        token: widget.token,
+        name: _fullNameController.text.trim(),
+        phone: _phoneController.text.trim(),
+        username: _usernameController.text.trim(),
+        password: _passwordController.text,
+        level: _getRoleLevel(_selectedRole),
+        imgBase64: imgBase64,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'تم إنشاء المستخدم بنجاح',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+            textDirection: TextDirection.rtl,
+          ),
+          backgroundColor: const Color(0xFF005EA4),
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(16),
         ),
-        backgroundColor: const Color(0xFF005EA4),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        margin: const EdgeInsets.all(16),
-      ),
-    );
-    Navigator.pop(context);
+      );
+      Navigator.pop(context, true); // true = user was created, trigger refresh
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'فشل في إنشاء المستخدم. حاول مرة أخرى.',
+            style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+            textDirection: TextDirection.rtl,
+          ),
+          backgroundColor: const Color(0xFFBA1A1A),
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 }
