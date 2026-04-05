@@ -1,69 +1,64 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import '../models/user_model.dart';
 import 'admin_add_user_screen.dart';
 
-// ── Mock data for Admin - Users screen ──
-class _MockUserData {
-  final String name;
-  final String email;
-  final String role;
-  final String lastLogin;
-  final String avatarInitials;
+// ── API User model ──
+class ApiUser {
+  final String txtId;
+  final String txtName;
+  final String username;
+  final int intLevel;
+  final String? imgImage;
+  final bool userStatus;
 
-  const _MockUserData({
-    required this.name,
-    required this.email,
-    required this.role,
-    required this.lastLogin,
-    required this.avatarInitials,
+  const ApiUser({
+    required this.txtId,
+    required this.txtName,
+    required this.username,
+    required this.intLevel,
+    this.imgImage,
+    required this.userStatus,
   });
-}
 
-const _mockUsers = [
-  _MockUserData(
-    name: 'أحمد منصور',
-    email: 'ahmed.mansour@salamtak.com',
-    role: 'مدير',
-    lastLogin: 'منذ ساعتين',
-    avatarInitials: 'أم',
-  ),
-  _MockUserData(
-    name: 'سارة خليل',
-    email: 's.khalil@salamtak.com',
-    role: 'مسؤول سلامة',
-    lastLogin: 'منذ 5 ساعات',
-    avatarInitials: 'سخ',
-  ),
-  _MockUserData(
-    name: 'عمر محمود',
-    email: 'o.mahmoud@salamtak.com',
-    role: 'عامل',
-    lastLogin: 'منذ يوم',
-    avatarInitials: 'عم',
-  ),
-  _MockUserData(
-    name: 'ليلى ياسين',
-    email: 'l.yassin@salamtak.com',
-    role: 'عامل',
-    lastLogin: 'منذ 3 أيام',
-    avatarInitials: 'لي',
-  ),
-  _MockUserData(
-    name: 'خالد ناصر',
-    email: 'k.nasser@salamtak.com',
-    role: 'مسؤول سلامة',
-    lastLogin: 'منذ 12 ساعة',
-    avatarInitials: 'خن',
-  ),
-  _MockUserData(
-    name: 'فاطمة علي',
-    email: 'f.ali@salamtak.com',
-    role: 'مدير',
-    lastLogin: 'منذ 30 دقيقة',
-    avatarInitials: 'فع',
-  ),
-];
+  factory ApiUser.fromJson(Map<String, dynamic> json) {
+    return ApiUser(
+      txtId: json['txtId'] as String? ?? '',
+      txtName: json['txtName'] as String? ?? '',
+      username: json['username'] as String? ?? '',
+      intLevel: json['intLevel'] as int? ?? 2,
+      imgImage: json['imgImage'] as String?,
+      userStatus: json['userStatus'] as bool? ?? false,
+    );
+  }
+
+  /// 0 = مدير, 1 = مسؤول سلامة, 2 = عامل
+  String get roleArabic {
+    switch (intLevel) {
+      case 0:
+        return 'مدير';
+      case 1:
+        return 'مسؤول سلامة';
+      case 2:
+        return 'عامل';
+      default:
+        return 'عامل';
+    }
+  }
+
+  /// First 2 characters of name for avatar initials
+  String get avatarInitials {
+    final parts = txtName.trim().split(' ');
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}';
+    }
+    return txtName.isNotEmpty ? txtName.substring(0, txtName.length.clamp(0, 2)) : '؟';
+  }
+
+  String get statusArabic => userStatus ? 'نشط' : 'غير نشط';
+}
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -76,39 +71,97 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int _currentNavIndex = 0;
   String _searchQuery = '';
 
-  List<_MockUserData> get _filteredUsers {
-    if (_searchQuery.isEmpty) return _mockUsers;
+  // API state
+  List<ApiUser> _users = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  AppUser? _currentUser;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_currentUser == null) {
+      _currentUser =
+          ModalRoute.of(context)?.settings.arguments as AppUser?;
+      _fetchUsers();
+    }
+  }
+
+  Future<void> _fetchUsers() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final token = _currentUser?.token ?? '';
+      final response = await http.get(
+        Uri.parse('http://62.84.179.155:8080/users?limit=50&page=1'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        setState(() {
+          _users = data.map((e) => ApiUser.fromJson(e as Map<String, dynamic>)).toList();
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _errorMessage = 'فشل في تحميل البيانات (${response.statusCode})';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'خطأ في الاتصال. تأكد من اتصالك بالإنترنت.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  List<ApiUser> get _filteredUsers {
+    if (_searchQuery.isEmpty) return _users;
     final q = _searchQuery.toLowerCase();
-    return _mockUsers
+    return _users
         .where((u) =>
-            u.name.toLowerCase().contains(q) ||
-            u.email.toLowerCase().contains(q) ||
-            u.role.toLowerCase().contains(q))
+            u.txtName.toLowerCase().contains(q) ||
+            u.username.toLowerCase().contains(q) ||
+            u.roleArabic.contains(q))
         .toList();
   }
 
+  int get _adminCount => _users.where((u) => u.intLevel == 0).length;
+
   @override
   Widget build(BuildContext context) {
-    final user = ModalRoute.of(context)?.settings.arguments as AppUser?;
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xFFF7F9FB),
         body: SafeArea(
           child: _currentNavIndex == 0
-              ? _buildUsersView(user)
-              : _buildProfileView(user),
+              ? _buildUsersView()
+              : _buildProfileView(),
         ),
         floatingActionButton: _currentNavIndex == 0
             ? FloatingActionButton(
-                onPressed: () {
-                  Navigator.push(
+                onPressed: () async {
+                  await Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => const AdminAddUserScreen(),
                     ),
                   );
+                  // Refresh after returning from add screen
+                  _fetchUsers();
                 },
                 backgroundColor: const Color(0xFF005EA4),
                 child:
@@ -123,7 +176,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   // ══════════════════════════════════════
   //  USERS TAB
   // ══════════════════════════════════════
-  Widget _buildUsersView(AppUser? user) {
+  Widget _buildUsersView() {
     return CustomScrollView(
       slivers: [
         // ── Header: سلامتك + logout ──
@@ -183,7 +236,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── Stat cards (horizontal layout) ──
+        // ── Stat cards (real data) ──
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -194,7 +247,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   Expanded(
                     child: _buildStatCard(
                       label: 'إجمالي\nالمستخدمين',
-                      value: '124',
+                      value: _isLoading ? '...' : '${_users.length}',
                       icon: Icons.people_outline_rounded,
                       iconBgColor: const Color(0xFFD3E4FF),
                       iconColor: const Color(0xFF005EA4),
@@ -204,7 +257,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   Expanded(
                     child: _buildStatCard(
                       label: 'المديرون',
-                      value: '12',
+                      value: _isLoading ? '...' : '$_adminCount',
                       icon: Icons.admin_panel_settings_outlined,
                       iconBgColor: const Color(0xFFFFDDB3),
                       iconColor: const Color(0xFF7F5300),
@@ -229,7 +282,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 color: const Color(0xFF191C1E),
               ),
               decoration: InputDecoration(
-                hintText: 'البحث بالاسم أو البريد أو الدور...',
+                hintText: 'البحث بالاسم أو اسم المستخدم أو الدور...',
                 hintTextDirection: TextDirection.rtl,
                 hintStyle: GoogleFonts.cairo(
                   fontSize: 13,
@@ -281,28 +334,96 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
 
-        // ── User list ──
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 100),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final u = _filteredUsers[index];
-                return Padding(
-                  padding: EdgeInsets.only(top: index == 0 ? 0 : 16),
-                  child: _buildUserCard(u),
-                );
-              },
-              childCount: _filteredUsers.length,
+        // ── Content: loading / error / user list ──
+        if (_isLoading)
+          const SliverFillRemaining(
+            child: Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFF005EA4),
+              ),
+            ),
+          )
+        else if (_errorMessage != null)
+          SliverFillRemaining(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.cloud_off_rounded,
+                        size: 48, color: Color(0xFF717880)),
+                    const SizedBox(height: 16),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cairo(
+                        fontSize: 14,
+                        color: const Color(0xFF717880),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _fetchUsers,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text('إعادة المحاولة',
+                          style: GoogleFonts.cairo(
+                              fontSize: 14, fontWeight: FontWeight.w600)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF005EA4),
+                        side: const BorderSide(color: Color(0xFF005EA4)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else if (_filteredUsers.isEmpty)
+          SliverFillRemaining(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.person_search_rounded,
+                      size: 48, color: Color(0xFF717880)),
+                  const SizedBox(height: 16),
+                  Text(
+                    'لا يوجد مستخدمون',
+                    style: GoogleFonts.cairo(
+                      fontSize: 14,
+                      color: const Color(0xFF717880),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 100),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final u = _filteredUsers[index];
+                  return Padding(
+                    padding: EdgeInsets.only(top: index == 0 ? 0 : 16),
+                    child: _buildUserCard(u),
+                  );
+                },
+                childCount: _filteredUsers.length,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
 
   // ══════════════════════════════════════
-  //  STAT CARD (Horizontal like design)
+  //  STAT CARD
   // ══════════════════════════════════════
   Widget _buildStatCard({
     required String label,
@@ -326,7 +447,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
       child: Row(
         children: [
-          // Icon badge
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -336,7 +456,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             child: Icon(icon, size: 22, color: iconColor),
           ),
           const SizedBox(width: 12),
-          // Label + value column
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,10 +487,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   // ══════════════════════════════════════
-  //  USER CARD (matching Stitch design)
+  //  USER CARD (real API data)
   // ══════════════════════════════════════
-  Widget _buildUserCard(_MockUserData u) {
-    final roleColor = _getRoleColor(u.role);
+  Widget _buildUserCard(ApiUser u) {
+    final roleColor = _getRoleColor(u.roleArabic);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -388,10 +507,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
       child: Column(
         children: [
-          // ── Top row: avatar + name/email ──
+          // ── Top row: avatar + name/username ──
           Row(
             children: [
-              // Circular avatar
               CircleAvatar(
                 radius: 24,
                 backgroundColor: const Color(0xFFD3E4FF),
@@ -405,13 +523,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              // Name + email
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      u.name,
+                      u.txtName,
                       style: GoogleFonts.notoKufiArabic(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -420,7 +537,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      u.email,
+                      '@${u.username}',
                       style: GoogleFonts.cairo(
                         fontSize: 12,
                         color: const Color(0xFF717880),
@@ -429,15 +546,35 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   ],
                 ),
               ),
+              // Status badge
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: u.userStatus
+                      ? const Color(0xFF2E7D32).withValues(alpha: 0.12)
+                      : const Color(0xFF717880).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  u.statusArabic,
+                  style: GoogleFonts.cairo(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: u.userStatus
+                        ? const Color(0xFF2E7D32)
+                        : const Color(0xFF717880),
+                  ),
+                ),
+              ),
             ],
           ),
 
           const SizedBox(height: 16),
 
-          // ── Middle row: ROLE + LAST LOGIN ──
+          // ── Middle row: ROLE + STATUS ──
           Row(
             children: [
-              // Role section
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,7 +596,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        u.role,
+                        u.roleArabic,
                         style: GoogleFonts.cairo(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -470,13 +607,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   ],
                 ),
               ),
-              // Last login section
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'آخر تسجيل دخول',
+                      'اسم المستخدم',
                       style: GoogleFonts.cairo(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -485,7 +621,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      u.lastLogin,
+                      u.username,
                       style: GoogleFonts.cairo(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
@@ -620,7 +756,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       .map((role) => FilterChip(
                             label: Text(role),
                             selected: false,
-                            onSelected: (_) => Navigator.pop(context),
+                            onSelected: (_) {
+                              Navigator.pop(context);
+                              if (role == 'الكل') {
+                                setState(() => _searchQuery = '');
+                              } else {
+                                setState(() => _searchQuery = role);
+                              }
+                            },
                             labelStyle: GoogleFonts.cairo(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -650,7 +793,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       .map((status) => FilterChip(
                             label: Text(status),
                             selected: false,
-                            onSelected: (_) => Navigator.pop(context),
+                            onSelected: (_) {
+                              Navigator.pop(context);
+                              if (status == 'الكل') {
+                                setState(() => _searchQuery = '');
+                              } else {
+                                setState(() => _searchQuery = status);
+                              }
+                            },
                             labelStyle: GoogleFonts.cairo(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -673,9 +823,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   // ══════════════════════════════════════
-  //  PROFILE TAB (placeholder)
+  //  PROFILE TAB
   // ══════════════════════════════════════
-  Widget _buildProfileView(AppUser? user) {
+  Widget _buildProfileView() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -694,7 +844,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            user?.displayName ?? 'المدير',
+            _currentUser?.displayName ?? 'المدير',
             style: GoogleFonts.notoKufiArabic(
               fontSize: 22,
               fontWeight: FontWeight.w700,
