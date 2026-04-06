@@ -12,4 +12,7 @@ class ApiConstants {
 
   // Update user role
   static const String updateRolePath = '/users/updateRole';
+
+  // Update user password
+  static const String updatePasswordPath = '/users/updatePassword';
 }

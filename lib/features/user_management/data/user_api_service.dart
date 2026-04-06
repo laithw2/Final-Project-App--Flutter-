@@ -182,4 +182,28 @@ class UserApiService {
       throw Exception('Failed to update role (${response.statusCode})');
     }
   }
+
+  /// Updates a user's password via PUT /users/updatePassword.
+  /// Sends { "username": ..., "newPassword": ... } in the request body.
+  static Future<void> updatePassword({
+    required String token,
+    required String username,
+    required String newPassword,
+  }) async {
+    final response = await http.put(
+      Uri.parse('${ApiConstants.baseUrl}${ApiConstants.updatePasswordPath}'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'username': username,
+        'newPassword': newPassword,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update password (${response.statusCode})');
+    }
+  }
 }

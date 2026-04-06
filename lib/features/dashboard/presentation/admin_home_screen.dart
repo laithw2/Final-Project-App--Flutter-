@@ -578,6 +578,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               ),
               const SizedBox(width: 16),
               _buildActionIcon(
+                icon: Icons.lock_reset_rounded,
+                tooltip: 'تغيير كلمة المرور',
+                onTap: () => _showChangePasswordDialog(u),
+                color: const Color(0xFF005EA4),
+              ),
+              const SizedBox(width: 16),
+              _buildActionIcon(
                 icon: Icons.delete_outline_rounded,
                 tooltip: 'حذف المستخدم',
                 onTap: () => _showDeleteConfirmation(u),
@@ -782,6 +789,362 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ══════════════════════════════════════
+  //  CHANGE PASSWORD DIALOG
+  // ══════════════════════════════════════
+  void _showChangePasswordDialog(ApiUser user) {
+    final newPasswordCtrl = TextEditingController();
+    final confirmPasswordCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool isSubmitting = false;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    String? errorMessage;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: !isSubmitting,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Dialog(
+                backgroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20)),
+                insetPadding: const EdgeInsets.symmetric(
+                    horizontal: 24, vertical: 40),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── Title ────────────────────────────────────
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD3E4FF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.lock_reset_rounded,
+                                  size: 18, color: Color(0xFF005EA4)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'تغيير كلمة المرور',
+                                    style: GoogleFonts.notoKufiArabic(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      color: const Color(0xFF191C1E),
+                                    ),
+                                  ),
+                                  Text(
+                                    user.username,
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF717880),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+
+                        // ── New Password ──────────────────────────────
+                        Text(
+                          'كلمة المرور الجديدة',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF48626E),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: newPasswordCtrl,
+                          obscureText: obscureNew,
+                          textDirection: TextDirection.ltr,
+                          style: GoogleFonts.cairo(
+                              fontSize: 14,
+                              color: const Color(0xFF191C1E)),
+                          decoration: InputDecoration(
+                            hintText: 'أدخل كلمة المرور الجديدة',
+                            hintStyle: GoogleFonts.cairo(
+                                fontSize: 13,
+                                color: const Color(0xFFB0B7C0)),
+                            filled: true,
+                            fillColor: const Color(0xFFF7F9FB),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFF005EA4), width: 2),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 14),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                obscureNew
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 20,
+                                color: const Color(0xFF717880),
+                              ),
+                              onPressed: () => setDialogState(
+                                  () => obscureNew = !obscureNew),
+                            ),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'يرجى إدخال كلمة المرور';
+                            }
+                            if (v.trim().length < 6) {
+                              return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+
+                        // ── Confirm Password ──────────────────────────
+                        Text(
+                          'تأكيد كلمة المرور',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF48626E),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: confirmPasswordCtrl,
+                          obscureText: obscureConfirm,
+                          textDirection: TextDirection.ltr,
+                          style: GoogleFonts.cairo(
+                              fontSize: 14,
+                              color: const Color(0xFF191C1E)),
+                          decoration: InputDecoration(
+                            hintText: 'أعد إدخال كلمة المرور',
+                            hintStyle: GoogleFonts.cairo(
+                                fontSize: 13,
+                                color: const Color(0xFFB0B7C0)),
+                            filled: true,
+                            fillColor: const Color(0xFFF7F9FB),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFF005EA4), width: 2),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 14),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                obscureConfirm
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 20,
+                                color: const Color(0xFF717880),
+                              ),
+                              onPressed: () => setDialogState(
+                                  () => obscureConfirm = !obscureConfirm),
+                            ),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'يرجى تأكيد كلمة المرور';
+                            }
+                            if (v.trim() != newPasswordCtrl.text.trim()) {
+                              return 'كلمتا المرور غير متطابقتين';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        // ── Error Message ─────────────────────────────
+                        if (errorMessage != null) ...
+                          [
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFDAD6),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.error_outline_rounded,
+                                      size: 16, color: Color(0xFFBA1A1A)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      errorMessage!,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFFBA1A1A),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                        const SizedBox(height: 24),
+
+                        // ── Buttons ───────────────────────────────────
+                        Row(
+                          children: [
+                            // Cancel
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: isSubmitting
+                                    ? null
+                                    : () => Navigator.pop(ctx),
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(
+                                      color: Color(0xFFE2E8F0), width: 1.5),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14),
+                                ),
+                                child: Text(
+                                  'إلغاء',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF48626E),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            // Submit
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: isSubmitting
+                                    ? null
+                                    : () async {
+                                        if (!formKey.currentState!.validate()) {
+                                          return;
+                                        }
+                                        setDialogState(() {
+                                          isSubmitting = true;
+                                          errorMessage = null;
+                                        });
+                                        try {
+                                          await UserApiService.updatePassword(
+                                            token: _currentUser?.token ?? '',
+                                            username: user.username,
+                                            newPassword:
+                                                newPasswordCtrl.text.trim(),
+                                          );
+                                          if (!mounted) return;
+                                          Navigator.pop(ctx);
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'تم تحديث كلمة المرور بنجاح',
+                                                style: GoogleFonts.cairo(
+                                                    fontWeight:
+                                                        FontWeight.w600),
+                                                textDirection:
+                                                    TextDirection.rtl,
+                                              ),
+                                              backgroundColor:
+                                                  const Color(0xFF22C55E),
+                                              behavior:
+                                                  SnackBarBehavior.floating,
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8)),
+                                              margin: const EdgeInsets.all(16),
+                                            ),
+                                          );
+                                        } catch (_) {
+                                          setDialogState(() {
+                                            isSubmitting = false;
+                                            errorMessage =
+                                                'فشل تحديث كلمة المرور. تحقق من اتصالك بالإنترنت.';
+                                          });
+                                        }
+                                      },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF005EA4),
+                                  disabledBackgroundColor:
+                                      const Color(0xFFB0B7C0),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14),
+                                  elevation: 0,
+                                ),
+                                child: isSubmitting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: Colors.white),
+                                      )
+                                    : Text(
+                                        'حفظ كلمة المرور',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );
