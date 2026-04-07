@@ -1,122 +1,68 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../cubit/alerts_notifier.dart';
+import '../data/alert_model.dart';
 
+/// Displays unconfirmed (active) alerts for the logged-in worker.
+/// Driven by [AlertsNotifier]; receives [token] to call the confirm API.
 class WorkerAlertsView extends StatelessWidget {
-  const WorkerAlertsView({super.key});
+  const WorkerAlertsView({
+    super.key,
+    required this.notifier,
+    required this.token,
+  });
+
+  final AlertsNotifier notifier;
+  final String token;
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: notifier,
+      builder: (_, __) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final status = notifier.status;
+
+    // ── Loading ──────────────────────────────────────────────────────────────
+    if (status == AlertsStatus.loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF005EA4)),
+      );
+    }
+
+    // ── Error ────────────────────────────────────────────────────────────────
+    if (status == AlertsStatus.error) {
+      return _buildError(context);
+    }
+
+    final alerts = notifier.activeAlerts;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header Section ──────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'إدارة السلامة',
-                    style: GoogleFonts.cairo(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: const Color(0xFF48626E),
-                    ),
-                  ),
-                  Text(
-                    'سجل التنبيهات',
-                    style: GoogleFonts.notoKufiArabic(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFF191C1E),
-                      height: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'الكل آمن',
-                      style: GoogleFonts.cairo(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF48626E),
-                      ),
-                    ),
-                    Text(
-                      'الوردية 04',
-                      style: GoogleFonts.cairo(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF005EA4),
-                        height: 1.0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
+          // ── Header ──────────────────────────────────────────────────────
+          _buildHeader(alerts.length),
+          const SizedBox(height: 28),
 
-          // ── Alert Card 1: Missing Helmet ────────────────────────────
-          _buildAlertBox(
-            badgeText: 'حرج',
-            badgeBgColor: const Color(0xFFFFDAD6),
-            badgeTextColor: const Color(0xFFBA1A1A),
-            time: '08:42 ص',
-            showUnreadDot: true,
-            iconData: Icons.engineering_rounded,
-            iconBgColor: const Color(0xFFFFDAD6),
-            iconColor: const Color(0xFFBA1A1A),
-            title: 'خوذة مفقودة',
-            body:
-                'تحذير: تم رصدك في المنطقة B-4 (منطقة التحميل) بدون الخوذة المطلوبة. يرجى التأكد من ارتداء جميع معدات الوقاية الشخصية.',
-            showAcknowledgeButton: true,
-          ),
+          // ── Empty state ─────────────────────────────────────────────────
+          if (alerts.isEmpty) ...[
+            _buildEmptyState(),
+          ] else ...[
+            // ── Alert cards ─────────────────────────────────────────────
+            ...alerts.map((a) => _buildAlertCard(context, a)),
+          ],
+
           const SizedBox(height: 16),
 
-          // ── Alert Card 2: Restricted Zone Approach ──────────────────
-          _buildAlertBox(
-            badgeText: 'تحذير',
-            badgeBgColor: const Color(0xFFFFE0B2),
-            badgeTextColor: const Color(0xFFD97706),
-            time: '09:15 ص',
-            showUnreadDot: true,
-            iconData: Icons.warning_amber_rounded,
-            iconBgColor: const Color(0xFFFFE0B2),
-            iconColor: const Color(0xFFD97706),
-            title: 'الاقتراب من منطقة محظورة',
-            body:
-                'تحذير: لقد اقتربت من منطقة محظورة (محطة الجهد العالي 02). يرجى الابتعاد عن هذه المنطقة لسلامتك.',
-            showAcknowledgeButton: true,
-          ),
-          const SizedBox(height: 24),
-
-          // ── Flat Row 3: PPE Audit ──────────────────────────────────
-          _buildFlatAlertRow(
-            title: 'تدقيق معدات السلامة: الطابق 3',
-            body: 'تم التحقق من جميع العمال مع سترات وخوذات.',
-            time: '10:02 ص',
-            iconData: Icons.check_rounded,
-            iconColor: const Color(0xFF005EA4),
-            iconBgColor: const Color(0xFFD3E4FF),
-          ),
-          const SizedBox(height: 40),
-
-          // ── Footer ──────────────────────────────────────────────────
+          // ── Footer ──────────────────────────────────────────────────────
           Center(
             child: Text(
-              'محطة الامتثال الصناعي الإصدار 4.02',
+              'محطة الامتثال الصناعي — الإصدار 4.02',
               style: GoogleFonts.cairo(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
@@ -130,84 +76,135 @@ class WorkerAlertsView extends StatelessWidget {
     );
   }
 
-  Widget _buildAlertBox({
-    required String badgeText,
-    required Color badgeBgColor,
-    required Color badgeTextColor,
-    required String time,
-    required bool showUnreadDot,
-    required IconData iconData,
-    required Color iconBgColor,
-    required Color iconColor,
-    required String title,
-    required String body,
-    required bool showAcknowledgeButton,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF191C1E).withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Icon Container
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(iconData, size: 28, color: iconColor),
-          ),
-          const SizedBox(width: 16),
+  // ── Header ─────────────────────────────────────────────────────────────────
 
-          // Content Column
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top Row: Badge & Time
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: badgeBgColor,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        badgeText,
-                        style: GoogleFonts.cairo(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: badgeTextColor,
-                          letterSpacing: 0.5,
+  Widget _buildHeader(int count) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'إدارة السلامة',
+              style: GoogleFonts.cairo(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: const Color(0xFF48626E),
+              ),
+            ),
+            Text(
+              'سجل التنبيهات',
+              style: GoogleFonts.notoKufiArabic(
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFF191C1E),
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: count == 0
+                  ? const Color(0xFFD3E4FF)
+                  : const Color(0xFFFFDAD6),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              count == 0 ? 'الكل آمن' : '$count تنبيه نشط',
+              style: GoogleFonts.cairo(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: count == 0
+                    ? const Color(0xFF004881)
+                    : const Color(0xFF93000A),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Alert card ─────────────────────────────────────────────────────────────
+
+  Widget _buildAlertCard(BuildContext context, AlertModel alert) {
+    final isConfirming = notifier.confirmingIds.contains(alert.alertId);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF191C1E).withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Icon ──────────────────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: alert.typeBgColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(alert.typeIcon, size: 28, color: alert.typeColor),
+            ),
+            const SizedBox(width: 16),
+
+            // ── Content ───────────────────────────────────────────────────
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Badge + time row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: alert.typeBgColor,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          time,
+                        child: Text(
+                          alert.typeArabic,
                           style: GoogleFonts.cairo(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF48626E),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: alert.typeColor,
+                            letterSpacing: 0.5,
                           ),
                         ),
-                        if (showUnreadDot) ...[
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            alert.formattedTime,
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF48626E),
+                            ),
+                          ),
                           const SizedBox(width: 6),
+                          // Unread dot
                           Container(
                             width: 8,
                             height: 8,
@@ -217,118 +214,214 @@ class WorkerAlertsView extends StatelessWidget {
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Title
-                Text(
-                  title,
-                  style: GoogleFonts.notoKufiArabic(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF191C1E),
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Body text
-                Text(
-                  body,
-                  style: GoogleFonts.cairo(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF48626E),
-                    height: 1.6,
-                  ),
-                ),
-                if (showAcknowledgeButton) ...[
-                  const SizedBox(height: 16),
-                  GestureDetector(
-                    onTap: () {},
-                    child: Text(
-                      'تأكيد المعرفة',
-                      style: GoogleFonts.cairo(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF005EA4),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Title
+                  Text(
+                    alert.typeArabic,
+                    style: GoogleFonts.notoKufiArabic(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF191C1E),
+                      height: 1.2,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Message body
+                  Text(
+                    alert.message,
+                    style: GoogleFonts.cairo(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF48626E),
+                      height: 1.6,
+                    ),
+                  ),
+
+                  // Extra details (PPE / ZONE / FALL)
+                  if (alert.type == AlertType.ppe &&
+                      alert.missingItem != null) ...[
+                    const SizedBox(height: 6),
+                    _buildDetailChip(
+                        Icons.label_outline, alert.missingItem!),
+                  ],
+                  if (alert.type == AlertType.zone &&
+                      alert.zoneId != null) ...[
+                    const SizedBox(height: 6),
+                    _buildDetailChip(
+                        Icons.location_on_outlined,
+                        'المنطقة ${alert.zoneId}'),
+                  ],
+                  if (alert.type == AlertType.fall &&
+                      alert.severity != null) ...[
+                    const SizedBox(height: 6),
+                    _buildDetailChip(
+                        Icons.warning_outlined, alert.severityArabic),
+                  ],
+
+                  const SizedBox(height: 16),
+
+                  // ── Acknowledge button ──────────────────────────────────
+                  GestureDetector(
+                    onTap: isConfirming
+                        ? null
+                        : () => _onConfirm(context, alert.alertId),
+                    child: isConfirming
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: const Color(0xFF005EA4),
+                            ),
+                          )
+                        : Text(
+                            'تأكيد المعرفة',
+                            style: GoogleFonts.cairo(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF005EA4),
+                            ),
+                          ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildFlatAlertRow({
-    required String title,
-    required String body,
-    required String time,
-    required IconData iconData,
-    required Color iconColor,
-    required Color iconBgColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Circular Icon
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(iconData, size: 20, color: iconColor),
+  Widget _buildDetailChip(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: const Color(0xFF717880)),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: GoogleFonts.cairo(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF717880),
           ),
-          const SizedBox(width: 16),
+        ),
+      ],
+    );
+  }
 
-          // Content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.notoKufiArabic(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF191C1E),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  body,
-                  style: GoogleFonts.cairo(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF48626E),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
+  // ── Confirm action ─────────────────────────────────────────────────────────
 
-          // Time
-          Text(
-            time,
-            style: GoogleFonts.cairo(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF48626E),
+  Future<void> _onConfirm(BuildContext context, String alertId) async {
+    final success = await notifier.confirmAlert(
+      token: token,
+      alertId: alertId,
+    );
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success ? 'تم تأكيد التنبيه بنجاح' : 'فشل تأكيد التنبيه. حاول مجدداً.',
+          style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+          textDirection: TextDirection.rtl,
+        ),
+        backgroundColor:
+            success ? const Color(0xFF005EA4) : const Color(0xFFBA1A1A),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
+  // ── Empty state ────────────────────────────────────────────────────────────
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
+                color: Color(0xFFD3E4FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.verified_user_rounded,
+                size: 40,
+                color: Color(0xFF005EA4),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              'لا توجد تنبيهات نشطة',
+              style: GoogleFonts.notoKufiArabic(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF191C1E),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'أنت ملتزم بجميع بروتوكولات السلامة. أحسنت!',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.cairo(
+                fontSize: 14,
+                color: const Color(0xFF717880),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Error state ─────────────────────────────────────────────────────────────
+
+  Widget _buildError(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFDAD6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.wifi_off_rounded,
+                size: 36,
+                color: Color(0xFFBA1A1A),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              notifier.errorMessage ??
+                  'خطأ في الاتصال. تأكد من اتصالك بالإنترنت.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.cairo(
+                fontSize: 14,
+                color: const Color(0xFF48626E),
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 20),
+            // No retry here since we don't have token/username context —
+            // pull-to-refresh / retry is handled by the parent screen.
+          ],
+        ),
       ),
     );
   }

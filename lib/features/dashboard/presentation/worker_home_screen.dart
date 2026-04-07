@@ -1,8 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
+
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/models/user_model.dart';
+import '../../safety_alerts/cubit/alerts_notifier.dart';
 import '../../safety_alerts/presentation/worker_alerts_view.dart';
+import '../../worker_history/presentation/worker_history_view.dart';
+
 class WorkerHomeScreen extends StatefulWidget {
   const WorkerHomeScreen({super.key});
 
@@ -14,12 +17,10 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     with TickerProviderStateMixin {
   int _selectedIndex = 0;
 
-  // Safe-hours counter (animate from 0 to value)
-  int _safeHours = 0;
-  Timer? _counterTimer;
-
-  // Target values to count up to
-  static const int _targetHours = 1248;
+  // Alerts state
+  late final AlertsNotifier _notifier;
+  AppUser? _currentUser;
+  bool _alertsLoaded = false;
 
   late AnimationController _statusPulseController;
   late Animation<double> _statusPulseAnimation;
@@ -27,6 +28,8 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   @override
   void initState() {
     super.initState();
+
+    _notifier = AlertsNotifier();
 
     // Pulse animation for the status dot
     _statusPulseController = AnimationController(
@@ -36,40 +39,33 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     _statusPulseAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
       CurvedAnimation(parent: _statusPulseController, curve: Curves.easeInOut),
     );
-
-    // Animate safe-hours counter from 0 upwards
-    _startCounter();
   }
 
-  void _startCounter() {
-    // Fast count-up animation for the large number
-    int elapsed = 0;
-    _counterTimer = Timer.periodic(const Duration(milliseconds: 16), (t) {
-      elapsed += 16;
-      final progress = (elapsed / 2000).clamp(0.0, 1.0);
-      final eased = Curves.easeOut.transform(progress);
-
-      setState(() {
-        _safeHours = (_targetHours * eased).toInt();
-      });
-
-      if (progress >= 1.0) {
-        t.cancel();
-      }
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_alertsLoaded) {
+      _alertsLoaded = true;
+      _currentUser = ModalRoute.of(context)?.settings.arguments as AppUser?;
+      final token    = _currentUser?.token    ?? '';
+      final username = _currentUser?.username ?? '';
+      // Load last alert for the home status card
+      _notifier.loadLastAlert(token: token);
+      // Load all alerts (splits into active/history)
+      _notifier.loadAlerts(token: token, username: username);
+    }
   }
 
   @override
   void dispose() {
-    _counterTimer?.cancel();
+    _notifier.dispose();
     _statusPulseController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ModalRoute.of(context)?.settings.arguments as AppUser?;
-    final workerName = user?.displayName ?? 'أحمد العمري';
+    final workerName = _currentUser?.displayName ?? 'أحمد العمري';
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -81,9 +77,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
             _buildHeader(workerName),
 
             // ── Body ──────────────────────────────
-            Expanded(
-              child: _buildBody(),
-            ),
+            Expanded(child: _buildBody()),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -153,11 +147,17 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   //  BODY STATE
   // ════════════════════════════════════════
   Widget _buildBody() {
+    final token = _currentUser?.token ?? '';
     switch (_selectedIndex) {
       case 0:
-        return _buildHomeView();
+        return AnimatedBuilder(
+          animation: _notifier,
+          builder: (_, __) => _buildHomeView(),
+        );
       case 1:
-        return const WorkerAlertsView();
+        return WorkerAlertsView(notifier: _notifier, token: token);
+      case 2:
+        return WorkerHistoryView(notifier: _notifier);
       default:
         return Center(
           child: Text(
@@ -240,7 +240,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
             children: [
               AnimatedBuilder(
                 animation: _statusPulseAnimation,
-                builder: (_, __) {
+                builder: (_, _) {
                   return Container(
                     width: 8,
                     height: 8,
@@ -287,11 +287,13 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
             ),
           ),
           Text(
-            'ملتزم',
+            _notifier.isCompliant ? 'ملتزم' : 'غير ملتزم',
             style: GoogleFonts.notoKufiArabic(
               fontSize: 32,
               fontWeight: FontWeight.w900,
-              color: const Color(0xFF005EA4),
+              color: _notifier.isCompliant
+                  ? const Color(0xFF005EA4)
+                  : const Color(0xFFBA1A1A),
               height: 1.1,
             ),
           ),
@@ -387,8 +389,8 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   //  SAFE-HOURS COUNTER (matches Stitch design)
   // ════════════════════════════════════════
   Widget _buildSafeHoursCard() {
-    // Format number with comma separator
-    final formattedHours = _formatNumber(_safeHours);
+    // Read live value from the notifier (computed from lastAlert.timestamp)
+    final formattedHours = _formatNumber(_notifier.safetyHours);
 
     return Container(
       width: double.infinity,

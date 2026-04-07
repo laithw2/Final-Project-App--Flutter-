@@ -1,0 +1,206 @@
+import 'package:flutter/foundation.dart';
+import '../data/alert_model.dart';
+import '../data/alerts_service.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Status & filter enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum AlertsStatus { initial, loading, loaded, error }
+
+/// Filter applied to the confirmed (history) list.
+enum AlertHistoryFilter { all, ppe, zone, fall }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  AlertsNotifier — Cubit-style state manager (ChangeNotifier)
+//
+//  Design intent:
+//   • Mirrors Cubit semantics so it can be swapped to flutter_bloc later.
+//   • [loadAlerts] does the initial fetch and splits alerts into two lists.
+//   • [confirmAlert] calls the API and moves the item active → history.
+//   • [pushRealTimeAlert] is the WebSocket hook — inserts a new live alert.
+//   • [loadLastAlert] fetches only the most-recent alert for the Home page.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class AlertsNotifier extends ChangeNotifier {
+  // ── State fields ─────────────────────────────────────────────────────────
+
+  AlertsStatus _status        = AlertsStatus.initial;
+  String?       _errorMessage;
+
+  /// Unconfirmed alerts (conf == false) shown on the Alerts tab.
+  final List<AlertModel> _activeAlerts    = [];
+
+  /// Confirmed alerts (conf == true) shown on the History tab.
+  final List<AlertModel> _confirmedHistory = [];
+
+  /// Most-recent alert used by the Home screen.
+  AlertModel? _lastAlert;
+
+  /// Currently selected history filter.
+  AlertHistoryFilter _historyFilter = AlertHistoryFilter.all;
+
+  /// IDs currently being confirmed (to show per-card loading state in UI).
+  final Set<String> _confirmingIds = {};
+
+  /// Mocked safety score — replace with real API value when endpoint is ready.
+  final int safetyScore = 87;
+
+  // ── Read-only getters ─────────────────────────────────────────────────────
+
+  AlertsStatus         get status          => _status;
+  String?              get errorMessage     => _errorMessage;
+  List<AlertModel>     get activeAlerts     => List.unmodifiable(_activeAlerts);
+  List<AlertModel>     get confirmedHistory => List.unmodifiable(_confirmedHistory);
+  AlertModel?          get lastAlert        => _lastAlert;
+  AlertHistoryFilter   get historyFilter    => _historyFilter;
+  Set<String>          get confirmingIds    => Set.unmodifiable(_confirmingIds);
+
+  /// Filtered history list based on [_historyFilter].
+  List<AlertModel> get filteredHistory {
+    if (_historyFilter == AlertHistoryFilter.all) {
+      return List.unmodifiable(_confirmedHistory);
+    }
+    final targetType = switch (_historyFilter) {
+      AlertHistoryFilter.ppe  => AlertType.ppe,
+      AlertHistoryFilter.zone => AlertType.zone,
+      AlertHistoryFilter.fall => AlertType.fall,
+      AlertHistoryFilter.all  => AlertType.unknown, // never reached
+    };
+    return _confirmedHistory
+        .where((a) => a.type == targetType)
+        .toList(growable: false);
+  }
+
+  /// Safety hours = time elapsed since the last alert's timestamp.
+  /// Returns 0 if there is no last alert.
+  int get safetyHours {
+    if (_lastAlert == null) return 0;
+    final diff = DateTime.now().difference(_lastAlert!.timestamp);
+    return diff.inHours.abs();
+  }
+
+  /// True when the worker is currently compliant:
+  ///   • No last alert at all, OR
+  ///   • The last alert is already confirmed.
+  bool get isCompliant => _lastAlert == null || _lastAlert!.conf;
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+
+  /// Fetches all alerts for [username] and splits them into active / history.
+  Future<void> loadAlerts({
+    required String token,
+    required String username,
+  }) async {
+    _status = AlertsStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final all = await AlertsService.fetchAlertsByUsername(
+        token: token,
+        username: username,
+      );
+
+      _activeAlerts.clear();
+      _confirmedHistory.clear();
+
+      for (final alert in all) {
+        if (alert.conf) {
+          _confirmedHistory.add(alert);
+        } else {
+          _activeAlerts.add(alert);
+        }
+      }
+
+      // Sort newest-first
+      _activeAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      _confirmedHistory.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      _status = AlertsStatus.loaded;
+    } catch (e) {
+      _status = AlertsStatus.error;
+      _errorMessage = 'خطأ في الاتصال. تأكد من اتصالك بالإنترنت.';
+      debugPrint('AlertsNotifier.loadAlerts error: $e');
+    }
+
+    notifyListeners();
+  }
+
+  /// Fetches the most-recent alert for the Worker Home screen.
+  Future<void> loadLastAlert({required String token}) async {
+    try {
+      _lastAlert = await AlertsService.fetchLastAlert(token: token);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('AlertsNotifier.loadLastAlert error: $e');
+      // Don't change global status — home page has its own fallback UI.
+    }
+  }
+
+  /// Confirms a single alert:
+  ///   1. Calls the backend.
+  ///   2. Moves the alert from [_activeAlerts] to [_confirmedHistory].
+  Future<bool> confirmAlert({
+    required String token,
+    required String alertId,
+  }) async {
+    _confirmingIds.add(alertId);
+    notifyListeners();
+
+    try {
+      await AlertsService.confirmAlerts(token: token, alertIds: [alertId]);
+
+      // Find and move the alert
+      final idx = _activeAlerts.indexWhere((a) => a.alertId == alertId);
+      if (idx != -1) {
+        final confirmed = _activeAlerts.removeAt(idx).copyWithConfirmed();
+        _confirmedHistory.insert(0, confirmed); // newest first
+      }
+
+      _confirmingIds.remove(alertId);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('AlertsNotifier.confirmAlert error: $e');
+      _confirmingIds.remove(alertId);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// WebSocket hook — call this when a real-time alert arrives over the socket.
+  /// The alert is inserted at the top of the active list and listeners notified.
+  void pushRealTimeAlert(AlertModel alert) {
+    if (alert.conf) {
+      _confirmedHistory.insert(0, alert);
+    } else {
+      _activeAlerts.insert(0, alert);
+    }
+    // Also update lastAlert if this is newer
+    if (_lastAlert == null ||
+        alert.timestamp.isAfter(_lastAlert!.timestamp)) {
+      _lastAlert = alert;
+    }
+    notifyListeners();
+  }
+
+  /// Changes the active filter for the history list.
+  void setHistoryFilter(AlertHistoryFilter filter) {
+    if (_historyFilter == filter) return;
+    _historyFilter = filter;
+    notifyListeners();
+  }
+
+  /// Resets to initial state (e.g., on logout).
+  void reset() {
+    _status = AlertsStatus.initial;
+    _errorMessage = null;
+    _activeAlerts.clear();
+    _confirmedHistory.clear();
+    _lastAlert = null;
+    _historyFilter = AlertHistoryFilter.all;
+    _confirmingIds.clear();
+    notifyListeners();
+  }
+}
