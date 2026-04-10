@@ -9,12 +9,14 @@ class AppUser {
   final UserRole role;
   final String displayName;
   final String? token;
+  final String? userId;
 
   const AppUser({
     required this.username,
     required this.role,
     required this.displayName,
     this.token,
+    this.userId,
   });
 
   /// Maps API role integer to [UserRole].

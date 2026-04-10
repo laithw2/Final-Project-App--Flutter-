@@ -19,7 +19,7 @@ class WorkerAlertsView extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: notifier,
-      builder: (_, __) => _buildBody(context),
+      builder: (_, _) => _buildBody(context),
     );
   }
 
@@ -178,7 +178,9 @@ class WorkerAlertsView extends StatelessWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: alert.typeBgColor,
                           borderRadius: BorderRadius.circular(20),
@@ -246,21 +248,22 @@ class WorkerAlertsView extends StatelessWidget {
                   if (alert.type == AlertType.ppe &&
                       alert.missingItem != null) ...[
                     const SizedBox(height: 6),
-                    _buildDetailChip(
-                        Icons.label_outline, alert.missingItem!),
+                    _buildDetailChip(Icons.label_outline, alert.missingItem!),
                   ],
-                  if (alert.type == AlertType.zone &&
-                      alert.zoneId != null) ...[
+                  if (alert.type == AlertType.zone && alert.zoneId != null) ...[
                     const SizedBox(height: 6),
                     _buildDetailChip(
-                        Icons.location_on_outlined,
-                        'المنطقة ${alert.zoneId}'),
+                      Icons.location_on_outlined,
+                      'المنطقة ${alert.zoneId}',
+                    ),
                   ],
                   if (alert.type == AlertType.fall &&
                       alert.severity != null) ...[
                     const SizedBox(height: 6),
                     _buildDetailChip(
-                        Icons.warning_outlined, alert.severityArabic),
+                      Icons.warning_outlined,
+                      alert.severityArabic,
+                    ),
                   ],
 
                   const SizedBox(height: 16),
@@ -318,24 +321,23 @@ class WorkerAlertsView extends StatelessWidget {
   // ── Confirm action ─────────────────────────────────────────────────────────
 
   Future<void> _onConfirm(BuildContext context, String alertId) async {
-    final success = await notifier.confirmAlert(
-      token: token,
-      alertId: alertId,
-    );
+    final success = await notifier.confirmAlert(token: token, alertId: alertId);
 
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          success ? 'تم تأكيد التنبيه بنجاح' : 'فشل تأكيد التنبيه. حاول مجدداً.',
+          success
+              ? 'تم تأكيد التنبيه بنجاح'
+              : 'فشل تأكيد التنبيه. حاول مجدداً.',
           style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
           textDirection: TextDirection.rtl,
         ),
-        backgroundColor:
-            success ? const Color(0xFF005EA4) : const Color(0xFFBA1A1A),
+        backgroundColor: success
+            ? const Color(0xFF005EA4)
+            : const Color(0xFFBA1A1A),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         margin: const EdgeInsets.all(16),
       ),
     );

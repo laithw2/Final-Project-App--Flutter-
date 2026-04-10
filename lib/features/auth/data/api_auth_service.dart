@@ -27,12 +27,14 @@ class ApiAuthService implements AuthService {
 
         final roleCode = data['role'] as int? ?? 2;
         final role = AppUser.roleFromApi(roleCode);
+        final userId = data['userId'] as String?;
 
         return AppUser(
           username: username,
           role: role,
           displayName: username,
           token: token,
+          userId: userId,
         );
       }
 

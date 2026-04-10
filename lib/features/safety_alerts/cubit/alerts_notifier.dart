@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import '../data/alert_model.dart';
 import '../data/alerts_service.dart';
 
@@ -45,6 +47,9 @@ class AlertsNotifier extends ChangeNotifier {
 
   /// Mocked safety score — replace with real API value when endpoint is ready.
   final int safetyScore = 87;
+
+  /// WebSocket channel for real-time updates
+  WebSocketChannel? _channel;
 
   // ── Read-only getters ─────────────────────────────────────────────────────
 
@@ -201,6 +206,48 @@ class AlertsNotifier extends ChangeNotifier {
     _lastAlert = null;
     _historyFilter = AlertHistoryFilter.all;
     _confirmingIds.clear();
+    _channel?.sink.close();
+    _channel = null;
     notifyListeners();
   }
+
+  /// Connects to the WebSocket for real-time updates.
+  void connectWebSocket({required String userId}) {
+    if (_channel != null) return; // already connected
+
+    final wsUrl = Uri.parse('ws://62.84.179.155:8080/alerts?userId=$userId');
+    try {
+      _channel = WebSocketChannel.connect(wsUrl);
+      debugPrint('🟢 WebSocket Connected: $wsUrl');
+
+      _channel!.stream.listen(
+        (message) {
+          debugPrint('📥 WebSocket Message received: $message');
+          try {
+            final Map<String, dynamic> data = jsonDecode(message);
+            final newAlert = AlertModel.fromJson(data);
+            pushRealTimeAlert(newAlert);
+          } catch (e) {
+            debugPrint('⚠️ Error parsing WebSocket message: $e');
+          }
+        },
+        onError: (error) {
+          debugPrint('🔴 WebSocket Error: $error');
+        },
+        onDone: () {
+          debugPrint('⚪ WebSocket Disconnected');
+          _channel = null;
+        },
+      );
+    } catch (e) {
+      debugPrint('🔴 Failed to connect WebSocket: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _channel?.sink.close();
+    super.dispose();
+  }
 }
+

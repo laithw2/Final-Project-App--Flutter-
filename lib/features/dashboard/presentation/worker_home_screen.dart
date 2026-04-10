@@ -47,8 +47,15 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     if (!_alertsLoaded) {
       _alertsLoaded = true;
       _currentUser = ModalRoute.of(context)?.settings.arguments as AppUser?;
-      final token    = _currentUser?.token    ?? '';
+      final token = _currentUser?.token ?? '';
       final username = _currentUser?.username ?? '';
+      final userId = _currentUser?.userId ?? '';
+
+      // Connect to WebSocket for real-time alerts
+      if (userId.isNotEmpty) {
+        _notifier.connectWebSocket(userId: userId);
+      }
+
       // Load last alert for the home status card
       _notifier.loadLastAlert(token: token);
       // Load all alerts (splits into active/history)
@@ -152,7 +159,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
       case 0:
         return AnimatedBuilder(
           animation: _notifier,
-          builder: (_, __) => _buildHomeView(),
+          builder: (_, _) => _buildHomeView(),
         );
       case 1:
         return WorkerAlertsView(notifier: _notifier, token: token);

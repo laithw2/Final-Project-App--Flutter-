@@ -6,10 +6,7 @@ import '../../safety_alerts/data/alert_model.dart';
 /// Displays confirmed (history) alerts for the logged-in worker.
 /// Driven by [AlertsNotifier]; supports type-based filtering.
 class WorkerHistoryView extends StatelessWidget {
-  const WorkerHistoryView({
-    super.key,
-    required this.notifier,
-  });
+  const WorkerHistoryView({super.key, required this.notifier});
 
   final AlertsNotifier notifier;
 
@@ -17,7 +14,7 @@ class WorkerHistoryView extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: notifier,
-      builder: (_, __) => _buildBody(),
+      builder: (_, _) => _buildBody(),
     );
   }
 
@@ -37,7 +34,7 @@ class WorkerHistoryView extends StatelessWidget {
     }
 
     final filtered = notifier.filteredHistory;
-    final total    = notifier.confirmedHistory.length;
+    final total = notifier.confirmedHistory.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,7 +71,9 @@ class WorkerHistoryView extends StatelessWidget {
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFD3E4FF),
                       borderRadius: BorderRadius.circular(20),
@@ -128,8 +127,10 @@ class WorkerHistoryView extends StatelessWidget {
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   itemCount: filtered.length,
-                  itemBuilder: (_, i) =>
-                      _buildTimelineEntry(filtered[i], isLast: i == filtered.length - 1),
+                  itemBuilder: (_, i) => _buildTimelineEntry(
+                    filtered[i],
+                    isLast: i == filtered.length - 1,
+                  ),
                 ),
         ),
       ],
@@ -139,7 +140,7 @@ class WorkerHistoryView extends StatelessWidget {
   // ── Stat strip ────────────────────────────────────────────────────────────
 
   Widget _buildStatStrip(List<AlertModel> history) {
-    final ppeCount  = history.where((a) => a.type == AlertType.ppe).length;
+    final ppeCount = history.where((a) => a.type == AlertType.ppe).length;
     final zoneCount = history.where((a) => a.type == AlertType.zone).length;
     final fallCount = history.where((a) => a.type == AlertType.fall).length;
 
@@ -171,34 +172,34 @@ class WorkerHistoryView extends StatelessWidget {
   }
 
   Widget _stat(String label, String value, Color color) => Expanded(
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: GoogleFonts.manrope(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: GoogleFonts.cairo(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF717880),
-              ),
-            ),
-          ],
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: GoogleFonts.manrope(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: GoogleFonts.cairo(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF717880),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _divider() => Container(
-        width: 1,
-        height: 32,
-        color: const Color(0xFFC0C7D0).withValues(alpha: 0.4),
-      );
+    width: 1,
+    height: 32,
+    color: const Color(0xFFC0C7D0).withValues(alpha: 0.4),
+  );
 
   // ── Safety Score (mocked) ─────────────────────────────────────────────────
 
@@ -286,22 +287,19 @@ class WorkerHistoryView extends StatelessWidget {
   Widget _chip(AlertHistoryFilter filter, String label) {
     return AnimatedBuilder(
       animation: notifier,
-      builder: (_, __) {
+      builder: (_, _) {
         final isActive = notifier.historyFilter == filter;
         return GestureDetector(
           onTap: () => notifier.setHistoryFilter(filter),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color:
-                  isActive ? const Color(0xFF005EA4) : Colors.white,
+              color: isActive ? const Color(0xFF005EA4) : Colors.white,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color:
-                      const Color(0xFF191C1E).withValues(alpha: 0.04),
+                  color: const Color(0xFF191C1E).withValues(alpha: 0.04),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -341,18 +339,13 @@ class WorkerHistoryView extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color:
-                            entry.typeColor.withValues(alpha: 0.15),
+                        color: entry.typeColor.withValues(alpha: 0.15),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
                     ],
                   ),
-                  child: Icon(
-                    entry.typeIcon,
-                    size: 22,
-                    color: entry.typeColor,
-                  ),
+                  child: Icon(entry.typeIcon, size: 22, color: entry.typeColor),
                 ),
                 if (!isLast)
                   Expanded(
@@ -365,8 +358,7 @@ class WorkerHistoryView extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           colors: [
                             entry.typeColor.withValues(alpha: 0.3),
-                            const Color(0xFFC0C7D0)
-                                .withValues(alpha: 0.2),
+                            const Color(0xFFC0C7D0).withValues(alpha: 0.2),
                           ],
                         ),
                         borderRadius: BorderRadius.circular(1),
@@ -390,8 +382,7 @@ class WorkerHistoryView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF191C1E)
-                          .withValues(alpha: 0.04),
+                      color: const Color(0xFF191C1E).withValues(alpha: 0.04),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -402,12 +393,13 @@ class WorkerHistoryView extends StatelessWidget {
                   children: [
                     // Badge + time
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: entry.typeBgColor,
                             borderRadius: BorderRadius.circular(20),
@@ -479,20 +471,20 @@ class WorkerHistoryView extends StatelessWidget {
                     if (entry.type == AlertType.zone &&
                         entry.zoneId != null) ...[
                       const SizedBox(height: 6),
-                      _infoRow(Icons.location_on_outlined,
-                          'المنطقة ${entry.zoneId}'),
+                      _infoRow(
+                        Icons.location_on_outlined,
+                        'المنطقة ${entry.zoneId}',
+                      ),
                     ],
                     if (entry.type == AlertType.ppe &&
                         entry.missingItem != null) ...[
                       const SizedBox(height: 6),
-                      _infoRow(Icons.label_outline,
-                          entry.missingItem!),
+                      _infoRow(Icons.label_outline, entry.missingItem!),
                     ],
                     if (entry.type == AlertType.fall &&
                         entry.severity != null) ...[
                       const SizedBox(height: 6),
-                      _infoRow(Icons.warning_outlined,
-                          entry.severityArabic),
+                      _infoRow(Icons.warning_outlined, entry.severityArabic),
                     ],
                   ],
                 ),
@@ -505,20 +497,20 @@ class WorkerHistoryView extends StatelessWidget {
   }
 
   Widget _infoRow(IconData icon, String text) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: const Color(0xFF717880)),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: GoogleFonts.cairo(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF717880),
-            ),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 12, color: const Color(0xFF717880)),
+      const SizedBox(width: 4),
+      Text(
+        text,
+        style: GoogleFonts.cairo(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: const Color(0xFF717880),
+        ),
+      ),
+    ],
+  );
 
   // ── Empty state ───────────────────────────────────────────────────────────
 
@@ -574,8 +566,11 @@ class WorkerHistoryView extends StatelessWidget {
                 color: Color(0xFFFFDAD6),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.wifi_off_rounded,
-                  size: 36, color: Color(0xFFBA1A1A)),
+              child: const Icon(
+                Icons.wifi_off_rounded,
+                size: 36,
+                color: Color(0xFFBA1A1A),
+              ),
             ),
             const SizedBox(height: 16),
             Text(
