@@ -5,6 +5,8 @@ import '../../../core/models/user_model.dart';
 import '../../safety_alerts/cubit/alerts_notifier.dart';
 import '../../safety_alerts/presentation/worker_alerts_view.dart';
 import '../../worker_history/presentation/worker_history_view.dart';
+import '../../zone_access/cubit/zone_access_notifier.dart';
+import '../../zone_access/presentation/worker_zone_access_view.dart';
 
 class WorkerHomeScreen extends StatefulWidget {
   const WorkerHomeScreen({super.key});
@@ -16,11 +18,10 @@ class WorkerHomeScreen extends StatefulWidget {
 class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     with TickerProviderStateMixin {
   int _selectedIndex = 0;
-
-  // Alerts state
-  late final AlertsNotifier _notifier;
-  AppUser? _currentUser;
   bool _alertsLoaded = false;
+  late final AlertsNotifier _notifier;
+  late final ZoneAccessNotifier _zoneNotifier;
+  AppUser? _currentUser;
 
   late AnimationController _statusPulseController;
   late Animation<double> _statusPulseAnimation;
@@ -30,6 +31,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     super.initState();
 
     _notifier = AlertsNotifier();
+    _zoneNotifier = ZoneAccessNotifier();
 
     // Pulse animation for the status dot
     _statusPulseController = AnimationController(
@@ -65,8 +67,9 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
 
   @override
   void dispose() {
-    _notifier.dispose();
     _statusPulseController.dispose();
+    _notifier.dispose();
+    _zoneNotifier.dispose();
     super.dispose();
   }
 
@@ -165,6 +168,8 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
         return WorkerAlertsView(notifier: _notifier, token: token);
       case 2:
         return WorkerHistoryView(notifier: _notifier);
+      case 3:
+        return WorkerZoneAccessView(notifier: _zoneNotifier, token: token);
       default:
         return Center(
           child: Text(
