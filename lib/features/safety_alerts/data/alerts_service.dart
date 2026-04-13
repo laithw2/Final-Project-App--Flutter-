@@ -112,4 +112,44 @@ class AlertsService {
       'Failed to load last alert (${response.statusCode}): ${response.body}',
     );
   }
+
+  // ─── Fetch all alerts for the Officer view ───────────────────────────────
+
+  /// GET /api/Alerts
+  ///
+  /// Returns ALL alerts regardless of username; the officer sees everything.
+  static Future<List<AlertModel>> fetchOfficerAlerts({
+    required String token,
+  }) async {
+    final uri = Uri.parse(
+      '${ApiConstants.baseUrl}${ApiConstants.officerAlertsPath}',
+    );
+
+    final response = await http.get(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    debugPrint('── fetchOfficerAlerts RESPONSE ────────────────────────────');
+    debugPrint('  Status : ${response.statusCode}');
+    debugPrint('  Body   : ${response.body.substring(0, response.body.length.clamp(0, 200))}...');
+    debugPrint('───────────────────────────────────────────────────────────');
+
+    if (response.statusCode == 200) {
+      final body = response.body.trim();
+      if (body.isEmpty || body == 'null') return [];
+      final List<dynamic> data = jsonDecode(body) as List<dynamic>;
+      return data
+          .map((e) => AlertModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+
+    throw Exception(
+      'Failed to load officer alerts (${response.statusCode}): ${response.body}',
+    );
+  }
 }
+

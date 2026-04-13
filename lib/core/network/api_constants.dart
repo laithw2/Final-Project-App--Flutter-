@@ -20,4 +20,7 @@ class ApiConstants {
   static const String alertsByUsernamePath = '/api/Alerts/getByUserName';
   static const String confirmAlertPath    = '/api/Alerts/confirmationAlert';
   static const String lastAlertPath       = '/api/Alerts/lastAlert';
+
+  // Alerts — Officer feature (all alerts, no username filter)
+  static const String officerAlertsPath   = '/api/Alerts';
 }

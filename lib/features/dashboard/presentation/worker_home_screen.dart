@@ -16,7 +16,7 @@ class WorkerHomeScreen extends StatefulWidget {
 }
 
 class _WorkerHomeScreenState extends State<WorkerHomeScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   int _selectedIndex = 0;
   bool _alertsLoaded = false;
   late final AlertsNotifier _notifier;
@@ -29,6 +29,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _notifier = AlertsNotifier();
     _zoneNotifier = ZoneAccessNotifier();
@@ -66,7 +67,29 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    final userId = _currentUser?.userId ?? '';
+    if (userId.isEmpty) return;
+
+    switch (state) {
+      case AppLifecycleState.resumed:
+        debugPrint('🔵 App resumed → reconnecting Worker WebSocket');
+        _notifier.connectWebSocket(userId: userId);
+        break;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+        debugPrint('🟡 App backgrounded → disconnecting Worker WebSocket');
+        _notifier.disconnectWebSocket();
+        break;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _statusPulseController.dispose();
     _notifier.dispose();
     _zoneNotifier.dispose();

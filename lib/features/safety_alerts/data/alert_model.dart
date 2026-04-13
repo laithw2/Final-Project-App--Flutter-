@@ -35,6 +35,8 @@ class AlertModel {
   final int? zoneId;         // ZONE only
   final String? imgImage;    // base64 or URL — currently always null from API
   final String message;
+  /// Worker assigned to this alert (null = unknown worker — officer flow).
+  final String? workerId;
 
   const AlertModel({
     required this.alertId,
@@ -48,6 +50,7 @@ class AlertModel {
     this.zoneId,
     this.imgImage,
     required this.message,
+    this.workerId,
   });
 
   factory AlertModel.fromJson(Map<String, dynamic> json) {
@@ -67,8 +70,17 @@ class AlertModel {
       zoneId:      json['zoneId']      as int?,
       imgImage:    json['imgImage']    as String?,
       message:     json['message']     as String?  ?? '',
+      workerId:    json['workerId']    as String?,
     );
   }
+
+  // ── Mocked properties (getters backed by deterministic logic) ────────────
+
+  /// Mocked AI confidence score (0–100). Will be real API field in a future sprint.
+  int get confidenceScore => 87;
+
+  /// Mocked previous offenses count. Will be real API field in a future sprint.
+  int get previousOffenses => 2;
 
   // ── Arabic helpers ───────────────────────────────────────────────────────
 
@@ -118,6 +130,12 @@ class AlertModel {
   /// For history view — badge label based on type + conf status
   String get statusBadge => conf ? 'مؤكد' : 'غير مؤكد';
 
+  /// Whether this alert has an unknown/unassigned worker.
+  bool get hasUnknownWorker =>
+      workerId == null || workerId!.isEmpty || name.isEmpty;
+
+  // ── Copy helpers ─────────────────────────────────────────────────────────
+
   /// Returns a copy with [conf] set to true (used after successful confirm API call)
   AlertModel copyWithConfirmed() => AlertModel(
         alertId:     alertId,
@@ -131,5 +149,26 @@ class AlertModel {
         zoneId:      zoneId,
         imgImage:    imgImage,
         message:     message,
+        workerId:    workerId,
+      );
+
+  /// Returns a copy with an assigned [workerId] and display [name].
+  AlertModel copyWithWorker({
+    required String workerId,
+    required String workerName,
+  }) =>
+      AlertModel(
+        alertId:     alertId,
+        type:        type,
+        rawType:     rawType,
+        name:        workerName,
+        timestamp:   timestamp,
+        conf:        conf,
+        missingItem: missingItem,
+        severity:    severity,
+        zoneId:      zoneId,
+        imgImage:    imgImage,
+        message:     message,
+        workerId:    workerId,
       );
 }

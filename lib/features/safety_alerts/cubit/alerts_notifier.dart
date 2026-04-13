@@ -233,6 +233,7 @@ class AlertsNotifier extends ChangeNotifier {
         },
         onError: (error) {
           debugPrint('🔴 WebSocket Error: $error');
+          _channel = null;
         },
         onDone: () {
           debugPrint('⚪ WebSocket Disconnected');
@@ -242,6 +243,15 @@ class AlertsNotifier extends ChangeNotifier {
     } catch (e) {
       debugPrint('🔴 Failed to connect WebSocket: $e');
     }
+  }
+
+  /// Disconnects the WebSocket.
+  /// Call this when the app goes to background so no messages are received
+  /// while the UI is not visible.
+  void disconnectWebSocket() {
+    _channel?.sink.close();
+    _channel = null;
+    debugPrint('⚪ WebSocket cleanly disconnected (app backgrounded)');
   }
 
   @override

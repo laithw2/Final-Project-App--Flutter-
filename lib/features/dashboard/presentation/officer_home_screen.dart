@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/models/user_model.dart';
-
+import '../../safety_alerts/presentation/officer/officer_alerts_view.dart';
 
 class OfficerHomeScreen extends StatefulWidget {
   const OfficerHomeScreen({super.key});
@@ -150,11 +150,14 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
   //  BODY ROUTING
   // ════════════════════════════════════════
   Widget _buildBody() {
-    final token = _currentUser?.token ?? '';
     switch (_selectedIndex) {
       case 0:
         return _buildOfficerHomeView();
-      // case 1 is Alerts - coming soon for Officer
+      case 1:
+        // Officer Alerts — real data from API + WebSocket
+        final token  = _currentUser?.token  ?? '';
+        final userId = _currentUser?.userId  ?? '';
+        return OfficerAlertsView(token: token, userId: userId);
       default:
         return Center(
           child: Text(
