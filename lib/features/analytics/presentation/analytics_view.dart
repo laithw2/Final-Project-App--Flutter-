@@ -1,0 +1,956 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../cubit/analytics_cubit.dart';
+import '../data/analytics_model.dart';
+import '../../safety_alerts/data/alert_model.dart';
+import '../../safety_alerts/presentation/officer/incident_detail_view.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Analytics View — Officer Dashboard
+// ─────────────────────────────────────────────────────────────────────────────
+
+class AnalyticsView extends StatefulWidget {
+  const AnalyticsView({
+    super.key,
+    required this.token,
+    required this.userId,
+  });
+
+  final String token;
+  final String userId;
+
+  @override
+  State<AnalyticsView> createState() => _AnalyticsViewState();
+}
+
+class _AnalyticsViewState extends State<AnalyticsView> {
+  late final AnalyticsCubit _cubit;
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit = AnalyticsCubit()..loadAnalytics(token: widget.token);
+  }
+
+  @override
+  void dispose() {
+    _cubit.close();
+    super.dispose();
+  }
+
+  // ── Colors ──────────────────────────────────────────────────────────────────
+  static const _primary        = Color(0xFF005EA4);
+  static const _primaryLight   = Color(0xFF0077CE);
+  static const _primarySurface = Color(0xFFD3E4FF);
+  static const _textPrimary    = Color(0xFF191C1E);
+  static const _textSecondary  = Color(0xFF48626E);
+  static const _textMuted      = Color(0xFF717880);
+  static const _white          = Colors.white;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<AnalyticsCubit>.value(
+      value: _cubit,
+      child: BlocBuilder<AnalyticsCubit, AnalyticsState>(
+        builder: (context, state) {
+          if (state is AnalyticsLoading || state is AnalyticsInitial) {
+            return const Center(
+              child: CircularProgressIndicator(color: _primary),
+            );
+          }
+          if (state is AnalyticsError) {
+            return _buildError(state.message);
+          }
+          if (state is AnalyticsLoaded) {
+            return _buildContent(state);
+          }
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+  }
+
+  // ── Error State ──────────────────────────────────────────────────────────────
+  Widget _buildError(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFDAD6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.cloud_off_rounded,
+                  size: 40, color: Color(0xFFBA1A1A)),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.cairo(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: _textSecondary,
+              ),
+            ),
+            const SizedBox(height: 20),
+            _gradientButton(
+              label: 'إعادة المحاولة',
+              icon: Icons.refresh_rounded,
+              onTap: () => _cubit.loadAnalytics(token: widget.token),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Main Content ─────────────────────────────────────────────────────────────
+  Widget _buildContent(AnalyticsLoaded state) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header ──────────────────────────────────────────────────────────
+          _buildHeader(),
+          const SizedBox(height: 24),
+
+          // ── Section: Total Violations (bento grid) ───────────────────────────
+          _sectionLabel(Icons.bar_chart_rounded, 'إجمالي المخالفات'),
+          const SizedBox(height: 12),
+          _buildMetricsRow(state.stats),
+          const SizedBox(height: 24),
+
+          // ── Section: Compliance Donut ─────────────────────────────────────────
+          _sectionLabel(Icons.donut_large_rounded, 'نسبة الامتثال'),
+          const SizedBox(height: 12),
+          _buildComplianceCard(),
+          const SizedBox(height: 24),
+
+          // ── Section: Key Insights ─────────────────────────────────────────────
+          _sectionLabel(Icons.lightbulb_outline_rounded, 'أبرز المؤشرات'),
+          const SizedBox(height: 12),
+          _buildKeyInsightsCard(state.stats),
+          const SizedBox(height: 24),
+
+          // ── Section: User Alerts Leaderboard ─────────────────────────────────
+          _sectionLabel(Icons.leaderboard_rounded, 'ملخص مخالفات المستخدمين'),
+          const SizedBox(height: 12),
+          _buildUserAlertsSummary(state.stats),
+          const SizedBox(height: 24),
+
+          // ── Section: Critical Safety Events ──────────────────────────────────
+          _sectionLabel(Icons.warning_amber_rounded, 'أحداث السلامة الحرجة'),
+          const SizedBox(height: 12),
+          _buildCriticalEvents(state.recentEvents),
+        ],
+      ),
+    );
+  }
+
+  // ── Header ──────────────────────────────────────────────────────────────────
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'لوحة التحليلات',
+              style: GoogleFonts.notoKufiArabic(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: _textPrimary,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'ملخص بيانات السلامة الميداني',
+              style: GoogleFonts.cairo(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: _textMuted,
+              ),
+            ),
+          ],
+        ),
+        // Export Report — UI only, backend not ready
+        GestureDetector(
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'سيتم توفير تصدير التقرير قريباً',
+                  style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                  textDirection: TextDirection.rtl,
+                ),
+                backgroundColor: _primary,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                margin: const EdgeInsets.all(16),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [_primary, _primaryLight],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: _primary.withValues(alpha: 0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.download_rounded,
+                    size: 16, color: _white),
+                const SizedBox(width: 6),
+                Text(
+                  'تصدير التقرير',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Metrics Row (3 cards) ────────────────────────────────────────────────────
+  Widget _buildMetricsRow(OfficerDashboardStats stats) {
+    return Row(
+      children: [
+        Expanded(
+          child: _metricCard(
+            icon: Icons.personal_injury_outlined,
+            label: 'السقوط',
+            value: stats.totalFalls.toString(),
+            iconBg: const Color(0xFFFFDDB3),
+            iconColor: const Color(0xFF7F5300),
+            valueColor: const Color(0xFF7F5300),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _metricCard(
+            icon: Icons.engineering_rounded,
+            label: 'معدات الوقاية',
+            value: stats.totalPPE.toString(),
+            iconBg: const Color(0xFFFFDAD6),
+            iconColor: const Color(0xFFBA1A1A),
+            valueColor: const Color(0xFFBA1A1A),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _metricCard(
+            icon: Icons.warning_amber_rounded,
+            label: 'المناطق',
+            value: stats.totalZone.toString(),
+            iconBg: const Color(0xFFFFE0B2),
+            iconColor: const Color(0xFFD97706),
+            valueColor: const Color(0xFFD97706),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _metricCard({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color iconBg,
+    required Color iconColor,
+    required Color valueColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: _textPrimary.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: GoogleFonts.manrope(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: valueColor,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: GoogleFonts.cairo(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Compliance Donut ─────────────────────────────────────────────────────────
+  Widget _buildComplianceCard() {
+    const compliancePercent = 0.95; // mocked 95% as agreed
+
+    return _bentoCard(
+      child: Row(
+        children: [
+          // Donut
+          SizedBox(
+            width: 90,
+            height: 90,
+            child: CustomPaint(
+              painter: _DonutPainter(
+                value: compliancePercent,
+                trackColor: const Color(0xFFECEEF0),
+                fillColor: _primary,
+              ),
+              child: Center(
+                child: Text(
+                  '${(compliancePercent * 100).toInt()}%',
+                  style: GoogleFonts.manrope(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'نسبة الامتثال الحالية',
+                  style: GoogleFonts.notoKufiArabic(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'معدل الامتثال لمعدات الحماية الشخصية عبر جميع المنشآت الخاضعة للمراقبة.',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: _textSecondary,
+                    height: 1.6,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _primarySurface,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '✓ ممتاز',
+                    style: GoogleFonts.cairo(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF004881),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Key Insights Card ────────────────────────────────────────────────────────
+  Widget _buildKeyInsightsCard(OfficerDashboardStats stats) {
+    return _bentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _insightRow(
+            icon: Icons.person_rounded,
+            iconBg: const Color(0xFFFFDAD6),
+            iconColor: const Color(0xFFBA1A1A),
+            label: 'أكثر المستخدمين مخالفةً',
+            value: stats.topAlertUser,
+          ),
+          const SizedBox(height: 16),
+          _insightRow(
+            icon: Icons.calendar_today_rounded,
+            iconBg: _primarySurface,
+            iconColor: _primary,
+            label: 'أكثر الأيام ازدحاماً',
+            value: stats.busiestDay,
+          ),
+          const SizedBox(height: 16),
+          _insightRow(
+            icon: Icons.category_rounded,
+            iconBg: const Color(0xFFFFDDB3),
+            iconColor: const Color(0xFF7F5300),
+            label: 'النوع الأكثر شيوعاً',
+            value: stats.mostFrequentType,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _insightRow({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: iconBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 16, color: iconColor),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.cairo(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _textMuted,
+                ),
+              ),
+              Text(
+                value,
+                style: GoogleFonts.notoKufiArabic(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _textPrimary,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── User Alerts Leaderboard ──────────────────────────────────────────────────
+  Widget _buildUserAlertsSummary(OfficerDashboardStats stats) {
+    final list = stats.userAlertsSummary;
+
+    if (list.isEmpty) {
+      return _bentoCard(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'لا توجد بيانات مستخدمين حالياً',
+              style: GoogleFonts.cairo(
+                fontSize: 13,
+                color: _textMuted,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final maxCount = list.first.count; // list is sorted desc by model
+
+    return _bentoCard(
+      child: Column(
+        children: List.generate(list.length, (index) {
+          final item = list[index];
+          final fraction = maxCount > 0 ? item.count / maxCount : 0.0;
+          final isTop = index == 0;
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: index < list.length - 1 ? 18 : 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    // Rank badge
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: isTop
+                            ? const Color(0xFFFFDDB3)
+                            : const Color(0xFFECEEF0),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '${index + 1}',
+                          style: GoogleFonts.manrope(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: isTop
+                                ? const Color(0xFF7F5300)
+                                : _textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        item.username,
+                        style: GoogleFonts.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      '${item.count}',
+                      style: GoogleFonts.manrope(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color:
+                            isTop ? const Color(0xFFBA1A1A) : _textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: fraction,
+                    minHeight: 6,
+                    backgroundColor: const Color(0xFFECEEF0),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      isTop ? const Color(0xFFBA1A1A) : _primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  // ── Critical Safety Events ───────────────────────────────────────────────────
+  Widget _buildCriticalEvents(List<AlertModel> events) {
+    if (events.isEmpty) {
+      return _bentoCard(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _primarySurface,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.check_circle_outline_rounded,
+                    size: 28, color: _primary),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'لا توجد أحداث حرجة حديثة',
+                style: GoogleFonts.cairo(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: _textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: events
+          .map((alert) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildEventCard(alert),
+              ))
+          .toList(),
+    );
+  }
+
+  Widget _buildEventCard(AlertModel alert) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => IncidentDetailView(
+              alert: alert,
+              token: widget.token,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: _white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: _textPrimary.withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Thumbnail
+            SizedBox(
+              width: 90,
+              height: 90,
+              child: _resolveEventImage(alert),
+            ),
+
+            // Details
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Type chip
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: alert.typeBgColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(alert.typeIcon,
+                              size: 11, color: alert.typeColor),
+                          const SizedBox(width: 4),
+                          Text(
+                            alert.rawType.toUpperCase(),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: alert.typeColor,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Worker name
+                    Text(
+                      alert.name.isEmpty ? 'عامل غير معروف' : alert.name,
+                      style: GoogleFonts.notoKufiArabic(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+
+                    // Message excerpt
+                    Text(
+                      alert.message,
+                      style: GoogleFonts.cairo(
+                        fontSize: 11,
+                        color: _textSecondary,
+                        height: 1.4,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Time-ago
+                    Row(
+                      children: [
+                        const Icon(Icons.access_time_rounded,
+                            size: 12, color: Color(0xFF717880)),
+                        const SizedBox(width: 4),
+                        Text(
+                          _timeAgo(alert.timestamp),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: _textMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const Spacer(),
+                        const Icon(Icons.chevron_left_rounded,
+                            size: 16, color: Color(0xFF717880)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  Widget _resolveEventImage(AlertModel alert) {
+    if (alert.imgImage != null && alert.imgImage!.isNotEmpty) {
+      Uint8List? bytes;
+      try {
+        bytes = base64Decode(alert.imgImage!);
+      } catch (_) {}
+      if (bytes != null) {
+        return Image.memory(bytes, fit: BoxFit.cover, width: 90, height: 90);
+      }
+    }
+    // Placeholder
+    return Container(
+      color: const Color(0xFFECEEF0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.videocam_off_outlined,
+              size: 24, color: Color(0xFF717880)),
+          const SizedBox(height: 4),
+          Text(
+            'لا توجد\nصورة',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.cairo(
+              fontSize: 9,
+              color: _textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Returns a human-readable "time ago" string in Arabic/English.
+  String _timeAgo(DateTime timestamp) {
+    final now = DateTime.now();
+    final diff = now.difference(timestamp.toLocal());
+
+    if (diff.inSeconds < 60) return 'منذ لحظات';
+    if (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} د';
+    if (diff.inHours < 24) return 'منذ ${diff.inHours} س';
+    if (diff.inDays < 7) return 'منذ ${diff.inDays} يوم';
+    return 'منذ ${(diff.inDays / 7).floor()} أسبوع';
+  }
+
+  Widget _bentoCard({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: _textPrimary.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _sectionLabel(IconData icon, String title) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: _primarySurface,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 16, color: _primary),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: GoogleFonts.notoKufiArabic(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: _textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _gradientButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [_primary, _primaryLight],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: _primary.withValues(alpha: 0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: _white),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.cairo(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Donut Chart Painter
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DonutPainter extends CustomPainter {
+  const _DonutPainter({
+    required this.value,
+    required this.trackColor,
+    required this.fillColor,
+  });
+
+  final double value; // 0.0 – 1.0
+  final Color trackColor;
+  final Color fillColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final strokeWidth = size.width * 0.14;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.width - strokeWidth) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final fillPaint = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    // Track (full circle)
+    canvas.drawArc(rect, 0, 2 * math.pi, false, trackPaint);
+
+    // Value arc — starts at top (−π/2)
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * value.clamp(0.0, 1.0),
+      false,
+      fillPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DonutPainter old) =>
+      old.value != value ||
+      old.trackColor != trackColor ||
+      old.fillColor != fillColor;
+}

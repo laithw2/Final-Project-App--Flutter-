@@ -135,7 +135,9 @@ class AlertsService {
 
     debugPrint('── fetchOfficerAlerts RESPONSE ────────────────────────────');
     debugPrint('  Status : ${response.statusCode}');
-    debugPrint('  Body   : ${response.body.substring(0, response.body.length.clamp(0, 200))}...');
+    debugPrint(
+      '  Body   : ${response.body.substring(0, response.body.length.clamp(0, 200))}...',
+    );
     debugPrint('───────────────────────────────────────────────────────────');
 
     if (response.statusCode == 200) {
@@ -152,4 +154,3 @@ class AlertsService {
     );
   }
 }
-

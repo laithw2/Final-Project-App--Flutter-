@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/models/user_model.dart';
 import '../../safety_alerts/presentation/officer/officer_alerts_view.dart';
+import '../../analytics/presentation/analytics_view.dart';
 
 class OfficerHomeScreen extends StatefulWidget {
   const OfficerHomeScreen({super.key});
@@ -31,10 +32,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
     )..repeat(reverse: true);
 
     _pulseAnimation = Tween<double>(begin: 0.4, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _pulseController,
-        curve: Curves.easeInOut,
-      ),
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
   }
 
@@ -59,9 +57,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
         body: Column(
           children: [
             _buildTopAppBar(),
-            Expanded(
-              child: _buildBody(),
-            ),
+            Expanded(child: _buildBody()),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -73,7 +69,8 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
   //  APP BAR (Custom)
   // ════════════════════════════════════════
   Widget _buildTopAppBar() {
-    final initials = _currentUser?.displayName.substring(0, 2).toUpperCase() ?? 'SO';
+    final initials =
+        _currentUser?.displayName.substring(0, 2).toUpperCase() ?? 'SO';
 
     return Container(
       padding: EdgeInsets.only(
@@ -87,10 +84,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.1),
-            Colors.transparent,
-          ],
+          colors: [Colors.white.withValues(alpha: 0.1), Colors.transparent],
         ),
       ),
       child: Row(
@@ -134,13 +128,16 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
               ),
               const SizedBox(width: 12),
               IconButton(
-                icon: const Icon(Icons.logout_rounded, color: Color(0xFF717880)),
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: Color(0xFF717880),
+                ),
                 onPressed: () {
                   Navigator.pushReplacementNamed(context, '/login');
                 },
-              )
+              ),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -150,14 +147,18 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
   //  BODY ROUTING
   // ════════════════════════════════════════
   Widget _buildBody() {
+    final token  = _currentUser?.token  ?? '';
+    final userId = _currentUser?.userId ?? '';
+
     switch (_selectedIndex) {
       case 0:
         return _buildOfficerHomeView();
       case 1:
         // Officer Alerts — real data from API + WebSocket
-        final token  = _currentUser?.token  ?? '';
-        final userId = _currentUser?.userId  ?? '';
         return OfficerAlertsView(token: token, userId: userId);
+      case 3:
+        // Officer Analytics — dual-source dashboard
+        return AnalyticsView(token: token, userId: userId);
       default:
         return Center(
           child: Text(
@@ -187,12 +188,12 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
 
           // Feeds Layout
           _buildFeedsList(),
-          
+
           const SizedBox(height: 32),
-          
+
           // System Summary (Requested specific 3 cards)
           _buildSystemSummary(),
-          
+
           const SizedBox(height: 24),
         ],
       ),
@@ -262,13 +263,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
         children: [feed1, feed2],
       );
     } else {
-      return Column(
-        children: [
-          feed1,
-          const SizedBox(height: 20),
-          feed2,
-        ],
-      );
+      return Column(children: [feed1, const SizedBox(height: 20), feed2]);
     }
   }
 
@@ -293,7 +288,9 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
           decoration: BoxDecoration(
             color: const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFC0C7D0).withValues(alpha: 0.2)),
+            border: Border.all(
+              color: const Color(0xFFC0C7D0).withValues(alpha: 0.2),
+            ),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF191C1E).withValues(alpha: 0.05),
@@ -317,7 +314,10 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF005EA4)),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Color(0xFF005EA4),
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'طبيعي', // Nominal
@@ -347,7 +347,9 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
       decoration: BoxDecoration(
         color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFC0C7D0).withValues(alpha: 0.2)),
+        border: Border.all(
+          color: const Color(0xFFC0C7D0).withValues(alpha: 0.2),
+        ),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF191C1E).withValues(alpha: 0.05),
@@ -403,11 +405,15 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
                       width: 10,
                       height: 10,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFBA1A1A).withValues(alpha: _pulseAnimation.value),
+                        color: const Color(
+                          0xFFBA1A1A,
+                        ).withValues(alpha: _pulseAnimation.value),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFBA1A1A).withValues(alpha: _pulseAnimation.value * 0.5),
+                            color: const Color(
+                              0xFFBA1A1A,
+                            ).withValues(alpha: _pulseAnimation.value * 0.5),
                             blurRadius: 8,
                             spreadRadius: 2,
                           ),
@@ -451,8 +457,12 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: _isGridLayout ? const Color(0xFFD3E4FF) : const Color(0xFFFFFFFF),
-              border: Border.all(color: const Color(0xFFC0C7D0).withValues(alpha: 0.3)),
+              color: _isGridLayout
+                  ? const Color(0xFFD3E4FF)
+                  : const Color(0xFFFFFFFF),
+              border: Border.all(
+                color: const Color(0xFFC0C7D0).withValues(alpha: 0.3),
+              ),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -465,9 +475,11 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
             child: Row(
               children: [
                 Icon(
-                  _isGridLayout ? Icons.view_agenda_rounded : Icons.grid_view_rounded, 
-                  size: 20, 
-                  color: const Color(0xFF005EA4)
+                  _isGridLayout
+                      ? Icons.view_agenda_rounded
+                      : Icons.grid_view_rounded,
+                  size: 20,
+                  color: const Color(0xFF005EA4),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -495,63 +507,68 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
     return AspectRatio(
       aspectRatio: _isGridLayout ? 1.0 : 16 / 9,
       child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            color: const Color(0xFF191C1E).withValues(alpha: 0.05),
-            border: Border.all(color: const Color(0xFFC0C7D0).withValues(alpha: 0.2)),
-            image: DecorationImage(
-              image: NetworkImage(imageUrl),
-              fit: BoxFit.cover,
-            ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          color: const Color(0xFF191C1E).withValues(alpha: 0.05),
+          border: Border.all(
+            color: const Color(0xFFC0C7D0).withValues(alpha: 0.2),
           ),
-          child: Stack(
-            children: [
-              // Safe Area Overlays
-              Padding(
-                padding: EdgeInsets.all(_isGridLayout ? 10 : 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_isGridLayout)
-                      // Stacked for narrow grid
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildGlassLensName(lensName, small: true),
-                          const SizedBox(height: 4),
-                          _buildCameraIdBadge(cameraId, small: true),
-                        ],
-                      )
-                    else 
-                      // Side-by-side for linear list
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: _buildGlassLensName(lensName)),
-                          const SizedBox(width: 8),
-                          _buildCameraIdBadge(cameraId),
-                        ],
-                      ),
-                    const Spacer(),
-                  ],
-                ),
-              ),
-              // Custom Status Overlays (Bounding Boxes)
-              Positioned(
-                left: _isGridLayout ? 10 : 20,
-                bottom: _isGridLayout ? 10 : 20,
-                child: statusChild,
-              ),
-            ],
+          image: DecorationImage(
+            image: NetworkImage(imageUrl),
+            fit: BoxFit.cover,
           ),
         ),
+        child: Stack(
+          children: [
+            // Safe Area Overlays
+            Padding(
+              padding: EdgeInsets.all(_isGridLayout ? 10 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_isGridLayout)
+                    // Stacked for narrow grid
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildGlassLensName(lensName, small: true),
+                        const SizedBox(height: 4),
+                        _buildCameraIdBadge(cameraId, small: true),
+                      ],
+                    )
+                  else
+                    // Side-by-side for linear list
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildGlassLensName(lensName)),
+                        const SizedBox(width: 8),
+                        _buildCameraIdBadge(cameraId),
+                      ],
+                    ),
+                  const Spacer(),
+                ],
+              ),
+            ),
+            // Custom Status Overlays (Bounding Boxes)
+            Positioned(
+              left: _isGridLayout ? 10 : 20,
+              bottom: _isGridLayout ? 10 : 20,
+              child: statusChild,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildGlassLensName(String lensName, {bool small = false}) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: small ? 8 : 12, vertical: small ? 4 : 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: small ? 8 : 12,
+        vertical: small ? 4 : 6,
+      ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(24),
@@ -559,7 +576,11 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.videocam_rounded, size: small ? 14 : 16, color: const Color(0xFF005EA4)),
+          Icon(
+            Icons.videocam_rounded,
+            size: small ? 14 : 16,
+            color: const Color(0xFF005EA4),
+          ),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
@@ -579,7 +600,10 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
 
   Widget _buildCameraIdBadge(String cameraId, {bool small = false}) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: small ? 8 : 10, vertical: small ? 4 : 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: small ? 8 : 10,
+        vertical: small ? 4 : 6,
+      ),
       decoration: BoxDecoration(
         color: const Color(0xFF191C1E).withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(24),
@@ -639,7 +663,9 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
             child: Text(
               bottomLabel,
               style: GoogleFonts.cairo(
-                color: isSafe ? const Color(0xFF004881) : const Color(0xFF93000A),
+                color: isSafe
+                    ? const Color(0xFF004881)
+                    : const Color(0xFF93000A),
                 fontSize: 9,
                 fontWeight: FontWeight.w800,
               ),
@@ -728,7 +754,9 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
           children: [
             Icon(
               isSelected ? activeIcon : icon,
-              color: isSelected ? const Color(0xFF004881) : const Color(0xFF48626E),
+              color: isSelected
+                  ? const Color(0xFF004881)
+                  : const Color(0xFF48626E),
               size: 24,
             ),
             const SizedBox(height: 4),
@@ -737,7 +765,9 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
               style: GoogleFonts.cairo(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? const Color(0xFF004881) : const Color(0xFF48626E),
+                color: isSelected
+                    ? const Color(0xFF004881)
+                    : const Color(0xFF48626E),
               ),
             ),
           ],
@@ -746,4 +776,3 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
     );
   }
 }
-
