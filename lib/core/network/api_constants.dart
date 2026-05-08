@@ -24,6 +24,13 @@ class ApiConstants {
   // Alerts — Officer feature (all alerts, no username filter)
   static const String officerAlertsPath = '/api/Alerts';
 
+  // Alerts — Unknown-worker alerts only (officer confirm flow)
+  static const String unknownWorkerAlertsPath =
+      '/api/Alerts/getAlertsToConfirm';
+
   // Dashboard — Officer analytics summary
   static const String officerDashboardPath = '/api/dashboard/officer';
+
+  // Officer confirm — assign a worker to an alert
+  static const String officerConfirmPath = '/api/ppe-alerts/officerConfirm';
 }

@@ -84,13 +84,41 @@ class _OfficerAlertsViewState extends State<OfficerAlertsView>
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Internal body — stateless, driven by BlocBuilder
+//  Internal body — stateful for ScrollController
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _OfficerAlertsBody extends StatelessWidget {
-  // ignore: unused_element
+class _OfficerAlertsBody extends StatefulWidget {
   const _OfficerAlertsBody({required this.token});
   final String token;
+
+  @override
+  State<_OfficerAlertsBody> createState() => _OfficerAlertsBodyState();
+}
+
+class _OfficerAlertsBodyState extends State<_OfficerAlertsBody> {
+  late final ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController()..addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent * 0.9) {
+      context.read<OfficerAlertsCubit>().fetchMoreAlerts();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,36 +154,56 @@ class _OfficerAlertsBody extends StatelessWidget {
 
   Widget _buildContent(BuildContext context, OfficerAlertsLoaded state) {
     final alerts = state.alerts;
+    // Extra item slot for the bottom loader when fetching more pages
+    final itemCount = alerts.isEmpty
+        ? 0
+        : alerts.length + (state.isFetchingMore ? 1 : 0);
 
     return RefreshIndicator(
       color: const Color(0xFF005EA4),
       onRefresh: () =>
-          context.read<OfficerAlertsCubit>().loadAlerts(token: token),
+          context.read<OfficerAlertsCubit>().loadAlerts(token: widget.token),
       child: CustomScrollView(
+        controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           // ── Vigilant Gradient Header ──────────────────────────────────────
           SliverToBoxAdapter(child: _buildHeader(alerts.length)),
 
+          // ── Filter toggle ─────────────────────────────────────────────────
+          SliverToBoxAdapter(
+            child: _FilterToggle(currentFilter: state.currentFilter),
+          ),
+
           // ── Empty state ──────────────────────────────────────────────────
           if (alerts.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _buildEmptyState(),
-            )
+            SliverFillRemaining(hasScrollBody: false, child: _buildEmptyState())
           else
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
               sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (ctx, index) => _AlertCard(
+                delegate: SliverChildBuilderDelegate((ctx, index) {
+                  // Bottom loader slot
+                  if (index == alerts.length) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF005EA4),
+                          strokeWidth: 2.5,
+                        ),
+                      ),
+                    );
+                  }
+
+                  return _AlertCard(
                     alert: alerts[index],
                     isNew: state.newAlertIds.contains(alerts[index].alertId),
-                    token: token,
+                    token: widget.token,
                     onTap: () {
-                      context
-                          .read<OfficerAlertsCubit>()
-                          .clearNewBadge(alerts[index].alertId);
+                      context.read<OfficerAlertsCubit>().clearNewBadge(
+                        alerts[index].alertId,
+                      );
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -163,15 +211,14 @@ class _OfficerAlertsBody extends StatelessWidget {
                             value: context.read<OfficerAlertsCubit>(),
                             child: IncidentDetailView(
                               alert: alerts[index],
-                              token: token,
+                              token: widget.token,
                             ),
                           ),
                         ),
                       );
                     },
-                  ),
-                  childCount: alerts.length,
-                ),
+                  );
+                }, childCount: itemCount),
               ),
             ),
         ],
@@ -244,11 +291,19 @@ class _OfficerAlertsBody extends StatelessWidget {
           // ── Stats row ────────────────────────────────────────────────────
           Row(
             children: [
-              _statChip(Icons.sensors_rounded, 'بث مباشر', const Color(0xFF005EA4), const Color(0xFFD3E4FF)),
+              _statChip(
+                Icons.sensors_rounded,
+                'بث مباشر',
+                const Color(0xFF005EA4),
+                const Color(0xFFD3E4FF),
+              ),
               const SizedBox(width: 8),
-              _statChip(Icons.warning_amber_rounded, '$count تنبيه',
-                  count == 0 ? const Color(0xFF004881) : const Color(0xFF93000A),
-                  count == 0 ? const Color(0xFFD3E4FF) : const Color(0xFFFFDAD6)),
+              _statChip(
+                Icons.warning_amber_rounded,
+                '$count تنبيه',
+                count == 0 ? const Color(0xFF004881) : const Color(0xFF93000A),
+                count == 0 ? const Color(0xFFD3E4FF) : const Color(0xFFFFDAD6),
+              ),
             ],
           ),
         ],
@@ -274,7 +329,12 @@ class _OfficerAlertsBody extends StatelessWidget {
     );
   }
 
-  Widget _statChip(IconData icon, String label, Color textColor, Color bgColor) {
+  Widget _statChip(
+    IconData icon,
+    String label,
+    Color textColor,
+    Color bgColor,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -332,7 +392,10 @@ class _OfficerAlertsBody extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'جميع مناطق العمل آمنة حالياً.',
-              style: GoogleFonts.cairo(fontSize: 14, color: const Color(0xFF717880)),
+              style: GoogleFonts.cairo(
+                fontSize: 14,
+                color: const Color(0xFF717880),
+              ),
             ),
           ],
         ),
@@ -355,7 +418,11 @@ class _OfficerAlertsBody extends StatelessWidget {
                 color: Color(0xFFFFDAD6),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.wifi_off_rounded, size: 38, color: Color(0xFFBA1A1A)),
+              child: const Icon(
+                Icons.wifi_off_rounded,
+                size: 38,
+                color: Color(0xFFBA1A1A),
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -369,18 +436,123 @@ class _OfficerAlertsBody extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
-              onPressed: () =>
-                  context.read<OfficerAlertsCubit>().loadAlerts(token: token),
+              onPressed: () => context.read<OfficerAlertsCubit>().loadAlerts(
+                token: widget.token,
+              ),
               icon: const Icon(Icons.refresh_rounded),
-              label: Text('إعادة المحاولة', style: GoogleFonts.cairo(fontWeight: FontWeight.w700)),
+              label: Text(
+                'إعادة المحاولة',
+                style: GoogleFonts.cairo(fontWeight: FontWeight.w700),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF005EA4),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Filter Toggle — "الكل" / "عامل مجهول"
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _FilterToggle extends StatelessWidget {
+  const _FilterToggle({required this.currentFilter});
+  final AlertFilterMode currentFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFF2F4F6),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            _tab(
+              context,
+              label: 'الكل',
+              icon: Icons.list_alt_rounded,
+              mode: AlertFilterMode.all,
+              isActive: currentFilter == AlertFilterMode.all,
+            ),
+            const SizedBox(width: 4),
+            _tab(
+              context,
+              label: 'عامل مجهول',
+              icon: Icons.person_off_outlined,
+              mode: AlertFilterMode.unknown,
+              isActive: currentFilter == AlertFilterMode.unknown,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required AlertFilterMode mode,
+    required bool isActive,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => context.read<OfficerAlertsCubit>().changeFilter(mode),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isActive ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF191C1E).withValues(alpha: 0.06),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: isActive
+                    ? const Color(0xFF005EA4)
+                    : const Color(0xFF717880),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: GoogleFonts.cairo(
+                  fontSize: 13,
+                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                  color: isActive
+                      ? const Color(0xFF005EA4)
+                      : const Color(0xFF717880),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -441,10 +613,7 @@ class _AlertCard extends StatelessWidget {
                     Row(
                       children: [
                         _typeBadge(),
-                        if (isNew) ...[
-                          const SizedBox(width: 8),
-                          _newBadge(),
-                        ],
+                        if (isNew) ...[const SizedBox(width: 8), _newBadge()],
                         const Spacer(),
                         Text(
                           alert.formattedTime,
@@ -486,15 +655,64 @@ class _AlertCard extends StatelessWidget {
 
                     // Worker row
                     _workerRow(),
+
+                    // Missing items chip (PPE alerts only)
+                    if (alert.type == AlertType.ppe &&
+                        alert.missingItem != null &&
+                        alert.missingItem!.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFDAD6),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(
+                                0xFFBA1A1A,
+                              ).withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.shield_outlined,
+                                size: 13,
+                                color: Color(0xFFBA1A1A),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'مفقود: ${alert.missingItem}',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFFBA1A1A),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
 
-              // ── Image area ────────────────────────────────────────────────
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
-                child: _imageArea(),
-              ),
+              // ── Image area (only when worker is unknown) ──────────────────
+              if (!alert.isWorkerKnown)
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(16),
+                  ),
+                  child: _imageArea()!,
+                ),
             ],
           ),
         ),
@@ -568,22 +786,35 @@ class _AlertCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: isUnknown ? const Color(0xFFFFE0B2) : const Color(0xFFD3E4FF),
+            color: isUnknown
+                ? const Color(0xFFFFE0B2)
+                : const Color(0xFFD3E4FF),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
-            isUnknown ? Icons.person_off_outlined : Icons.person_outline_rounded,
+            isUnknown
+                ? Icons.person_off_outlined
+                : Icons.person_outline_rounded,
             size: 14,
-            color: isUnknown ? const Color(0xFFD97706) : const Color(0xFF005EA4),
+            color: isUnknown
+                ? const Color(0xFFD97706)
+                : const Color(0xFF005EA4),
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          isUnknown ? 'عامل غير معروف' : alert.name,
-          style: GoogleFonts.cairo(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: isUnknown ? const Color(0xFFD97706) : const Color(0xFF191C1E),
+        // Flexible prevents the name from overflowing the Row
+        Flexible(
+          child: Text(
+            isUnknown ? 'عامل غير معروف' : alert.name,
+            style: GoogleFonts.cairo(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isUnknown
+                  ? const Color(0xFFD97706)
+                  : const Color(0xFF191C1E),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         if (isUnknown) ...[
@@ -593,7 +824,9 @@ class _AlertCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xFFFFE0B2),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFD97706).withValues(alpha: 0.4)),
+              border: Border.all(
+                color: const Color(0xFFD97706).withValues(alpha: 0.4),
+              ),
             ),
             child: Text(
               'تعيين عامل',
@@ -604,22 +837,18 @@ class _AlertCard extends StatelessWidget {
               ),
             ),
           ),
-        ] else if (alert.workerId != null) ...[
-          const SizedBox(width: 6),
-          Text(
-            '· ${alert.workerId}',
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF717880),
-            ),
-          ),
         ],
+        // workerId deliberately omitted — causes overflow and is not user-facing
       ],
     );
   }
 
-  Widget _imageArea() {
+  /// Returns the image widget to display, or null if it should be hidden.
+  /// Returns null when the worker is known (image not needed for identification).
+  Widget? _imageArea() {
+    // Business rule: hide screenshot when worker was already identified by AI
+    if (alert.isWorkerKnown) return null;
+
     if (alert.imgImage == null || alert.imgImage!.isEmpty) {
       return _noScreenshotPlaceholder();
     }
@@ -638,7 +867,8 @@ class _AlertCard extends StatelessWidget {
         width: double.infinity,
         height: 160,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _noScreenshotPlaceholder(),
+        errorBuilder: (context, error, stackTrace) =>
+            _noScreenshotPlaceholder(),
       );
     }
 

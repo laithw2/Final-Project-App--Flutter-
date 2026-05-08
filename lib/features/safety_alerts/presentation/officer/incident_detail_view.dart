@@ -93,36 +93,93 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
       backgroundColor: Colors.transparent,
       builder: (_) => _WorkerSelectionSheet(
         token: widget.token,
-        onWorkerSelected: (worker) {
-          // Update local state + cubit
+        onWorkerSelected: (worker) async {
+          // 1. Optimistically update local state so the UI responds instantly
           final updated = _alert.copyWithWorker(
             workerId:   worker.txtId,
             workerName: worker.txtName,
           );
           setState(() => _alert = updated);
 
-          try {
-            ctx.read<OfficerAlertsCubit>().assignWorker(
-              alertId: _alert.alertId,
-              worker:  worker,
-            );
-          } catch (_) {
-            // Cubit may not be available if navigated standalone
-          }
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'تم تعيين العامل وإرسال الإشعار',
-                style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
-                textDirection: TextDirection.rtl,
+          // 2. Show a loading SnackBar
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'جارٍ تعيين العامل...',
+                      style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                      textDirection: TextDirection.rtl,
+                    ),
+                  ],
+                ),
+                backgroundColor: const Color(0xFF005EA4),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                margin: const EdgeInsets.all(16),
+                duration: const Duration(seconds: 30), // dismissed on result
               ),
-              backgroundColor: const Color(0xFF005EA4),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              margin: const EdgeInsets.all(16),
-            ),
-          );
+            );
+
+          // 3. Call the real API via cubit
+          try {
+            await ctx.read<OfficerAlertsCubit>().assignWorker(
+              alertId:           _alert.alertId,
+              workerUsername:    worker.txtName,  // backend expects username
+              workerUserId:      worker.txtId,
+              workerDisplayName: worker.txtName,
+            );
+
+            if (!mounted) return;
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'تم تعيين العامل بنجاح ✓',
+                    style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                    textDirection: TextDirection.rtl,
+                  ),
+                  backgroundColor: const Color(0xFF005EA4),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  margin: const EdgeInsets.all(16),
+                ),
+              );
+          } catch (_) {
+            // Cubit not available (standalone navigation) — local state is enough
+            if (!mounted) return;
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'فشل تعيين العامل. حاول مجدداً.',
+                    style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                    textDirection: TextDirection.rtl,
+                  ),
+                  backgroundColor: const Color(0xFFBA1A1A),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  margin: const EdgeInsets.all(16),
+                ),
+              );
+          }
         },
       ),
     );
@@ -180,8 +237,12 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 1. Image / Recording Panel
-                    _imagePanel(),
-                    const SizedBox(height: 16),
+                    //    Shown only when the worker was NOT identified at detection time.
+                    //    If known, the officer doesn't need the screenshot to identify them.
+                    if (!_alert.isWorkerKnown) ...[ 
+                      _imagePanel(),
+                      const SizedBox(height: 16),
+                    ],
 
                     // 2. Worker Profile Card
                     _workerProfileCard(context),
