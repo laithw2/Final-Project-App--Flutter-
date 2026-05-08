@@ -29,7 +29,7 @@ class ApiConstants {
       '/api/Alerts/getAlertsToConfirm';
 
   // Dashboard — Officer analytics summary
-  static const String officerDashboardPath = '/api/dashboard/officer';
+  static const String officerDashboardPath = '/api/dashboard/officerDashboard';
 
   // Officer confirm — assign a worker to an alert
   static const String officerConfirmPath = '/api/ppe-alerts/officerConfirm';

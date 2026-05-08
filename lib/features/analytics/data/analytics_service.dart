@@ -8,7 +8,7 @@ import 'analytics_model.dart';
 class AnalyticsService {
   AnalyticsService._();
 
-  /// GET /api/dashboard/officer
+  /// GET /api/dashboard/officerDashboard
   ///
   /// Returns [OfficerDashboardStats] parsed from the JSON response.
   static Future<OfficerDashboardStats> fetchDashboardStats({
@@ -44,6 +44,9 @@ class AnalyticsService {
           busiestDay: '—',
           mostFrequentType: '—',
           userAlertsSummary: [],
+          dailyStats: [],
+          weeklyStats: [],
+          monthlyStats: [],
         );
       }
       final json = jsonDecode(body) as Map<String, dynamic>;

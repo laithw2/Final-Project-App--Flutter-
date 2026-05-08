@@ -19,7 +19,24 @@ class UserAlertSummary {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Full payload returned by GET /api/dashboard/officer.
+/// A single data point for daily / weekly / monthly stats charts.
+class StatDataPoint {
+  final String label;
+  final int count;
+
+  const StatDataPoint({required this.label, required this.count});
+
+  factory StatDataPoint.fromJson(Map<String, dynamic> json) {
+    return StatDataPoint(
+      label: json['label'] as String? ?? '',
+      count: (json['count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Full payload returned by GET /api/dashboard/officerDashboard.
 class OfficerDashboardStats {
   final int totalFalls;
   final int totalPPE;
@@ -28,6 +45,9 @@ class OfficerDashboardStats {
   final String busiestDay;
   final String mostFrequentType;
   final List<UserAlertSummary> userAlertsSummary;
+  final List<StatDataPoint> dailyStats;
+  final List<StatDataPoint> weeklyStats;
+  final List<StatDataPoint> monthlyStats;
 
   const OfficerDashboardStats({
     required this.totalFalls,
@@ -37,6 +57,9 @@ class OfficerDashboardStats {
     required this.busiestDay,
     required this.mostFrequentType,
     required this.userAlertsSummary,
+    this.dailyStats = const [],
+    this.weeklyStats = const [],
+    this.monthlyStats = const [],
   });
 
   factory OfficerDashboardStats.fromJson(Map<String, dynamic> json) {
@@ -62,6 +85,15 @@ class OfficerDashboardStats {
         .toList()
       ..sort((a, b) => b.count.compareTo(a.count)); // highest first
 
+    // Parse stat arrays — default to empty list if null / not a list.
+    List<StatDataPoint> parseStats(dynamic raw) {
+      if (raw == null || raw is! List) return [];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map((e) => StatDataPoint.fromJson(e))
+          .toList();
+    }
+
     return OfficerDashboardStats(
       totalFalls:        falls,
       totalPPE:          ppe,
@@ -70,6 +102,9 @@ class OfficerDashboardStats {
       busiestDay:        json['busiestDay']         as String? ?? '—',
       mostFrequentType:  json['mostFrequentType']   as String? ?? '—',
       userAlertsSummary: summary,
+      dailyStats:        parseStats(json['dailyStats']),
+      weeklyStats:       parseStats(json['weeklyStats']),
+      monthlyStats:      parseStats(json['monthlyStats']),
     );
   }
 }

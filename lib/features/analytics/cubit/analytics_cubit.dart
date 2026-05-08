@@ -6,6 +6,13 @@ import '../../safety_alerts/data/alert_model.dart';
 import '../../safety_alerts/data/alerts_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  Chart Period Enum
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The time window shown in the Alerts Trend chart.
+enum ChartPeriod { daily, weekly, monthly }
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  States
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -22,17 +29,42 @@ class AnalyticsLoading extends AnalyticsState {
 }
 
 class AnalyticsLoaded extends AnalyticsState {
-  /// Stats from GET /api/dashboard/officer
+  /// Stats from GET /api/dashboard/officerDashboard
   final OfficerDashboardStats stats;
 
   /// The two most-recent alerts from GET /api/Alerts (sorted newest-first).
   /// Empty list = no alerts available (show fallback message in UI).
   final List<AlertModel> recentEvents;
 
+  /// Currently selected chart period.
+  final ChartPeriod chartPeriod;
+
   const AnalyticsLoaded({
     required this.stats,
     required this.recentEvents,
+    this.chartPeriod = ChartPeriod.daily,
   });
+
+  /// Helper — returns the stat points matching the current [chartPeriod].
+  List<StatDataPoint> get activeChartData {
+    switch (chartPeriod) {
+      case ChartPeriod.daily:
+        return stats.dailyStats;
+      case ChartPeriod.weekly:
+        return stats.weeklyStats;
+      case ChartPeriod.monthly:
+        return stats.monthlyStats;
+    }
+  }
+
+  /// Creates a copy with a different [chartPeriod].
+  AnalyticsLoaded copyWith({ChartPeriod? chartPeriod}) {
+    return AnalyticsLoaded(
+      stats: stats,
+      recentEvents: recentEvents,
+      chartPeriod: chartPeriod ?? this.chartPeriod,
+    );
+  }
 }
 
 class AnalyticsError extends AnalyticsState {
@@ -70,6 +102,14 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
       emit(const AnalyticsError(
         'خطأ في تحميل بيانات التحليلات. تحقق من اتصالك بالإنترنت.',
       ));
+    }
+  }
+
+  /// Switches the chart between daily / weekly / monthly WITHOUT re-fetching.
+  void setChartPeriod(ChartPeriod period) {
+    final current = state;
+    if (current is AnalyticsLoaded) {
+      emit(current.copyWith(chartPeriod: period));
     }
   }
 

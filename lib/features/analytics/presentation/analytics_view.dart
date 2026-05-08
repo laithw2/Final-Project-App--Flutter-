@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -144,8 +146,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
           _buildKeyInsightsCard(state.stats),
           const SizedBox(height: 24),
 
+          // ── Section: Alerts Trend Chart ────────────────────────────────────
+          _sectionLabel(Icons.trending_up_rounded, 'إحصائيات التنبيهات'),
+          const SizedBox(height: 12),
+          _buildTrendChartCard(state),
+          const SizedBox(height: 24),
+
           // ── Section: User Alerts Leaderboard ─────────────────────────────────
-          _sectionLabel(Icons.leaderboard_rounded, 'ملخص مخالفات المستخدمين'),
+          _sectionLabel(Icons.leaderboard_rounded, 'ملخص مخالفات العمال'),
           const SizedBox(height: 12),
           _buildUserAlertsSummary(state.stats),
           const SizedBox(height: 24),
@@ -495,6 +503,238 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         ),
       ],
     );
+  }
+
+  // ── Alerts Trend Chart Card ────────────────────────────────────────────────
+  Widget _buildTrendChartCard(AnalyticsLoaded state) {
+    final data = state.activeChartData;
+
+    return _bentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header row: title + segmented toggle
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'اتجاه التنبيهات',
+                  style: GoogleFonts.notoKufiArabic(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 200,
+                child: CupertinoSlidingSegmentedControl<ChartPeriod>(
+                  groupValue: state.chartPeriod,
+                  backgroundColor: const Color(0xFFECEEF0),
+                  thumbColor: _white,
+                  padding: const EdgeInsets.all(2),
+                  children: {
+                    ChartPeriod.daily: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
+                      child: Text('يومي',
+                          style: GoogleFonts.cairo(
+                              fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                    ChartPeriod.weekly: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
+                      child: Text('أسبوعي',
+                          style: GoogleFonts.cairo(
+                              fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                    ChartPeriod.monthly: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
+                      child: Text('شهري',
+                          style: GoogleFonts.cairo(
+                              fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                  },
+                  onValueChanged: (period) {
+                    if (period != null) {
+                      _cubit.setChartPeriod(period);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Chart or empty state
+          if (data.isEmpty)
+            SizedBox(
+              height: 160,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.insert_chart_outlined_rounded,
+                        size: 32, color: _textMuted.withValues(alpha: 0.5)),
+                    const SizedBox(height: 8),
+                    Text(
+                      'لا توجد بيانات كافية',
+                      style: GoogleFonts.cairo(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              height: 200,
+              child: _buildBarChart(data),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBarChart(List<StatDataPoint> data) {
+    final maxY = data
+        .fold<int>(0, (prev, e) => e.count > prev ? e.count : prev)
+        .toDouble();
+    final topY = maxY == 0 ? 5.0 : (maxY * 1.25).ceilToDouble();
+
+    return BarChart(
+      BarChartData(
+        maxY: topY,
+        minY: 0,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: (topY / 4).clamp(1, double.infinity),
+          getDrawingHorizontalLine: (value) => FlLine(
+            color: const Color(0xFFECEEF0),
+            strokeWidth: 1,
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 32,
+              interval: (topY / 4).clamp(1, double.infinity),
+              getTitlesWidget: (value, meta) {
+                if (value == topY) return const SizedBox.shrink();
+                return Text(
+                  value.toInt().toString(),
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    color: _textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                );
+              },
+            ),
+          ),
+          rightTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 28,
+              getTitlesWidget: (value, meta) {
+                final idx = value.toInt();
+                if (idx < 0 || idx >= data.length) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _shortLabel(data[idx].label),
+                    style: GoogleFonts.inter(
+                      fontSize: 9,
+                      color: _textMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            tooltipRoundedRadius: 8,
+            getTooltipItem: (group, groupIdx, rod, rodIdx) {
+              final label =
+                  groupIdx < data.length ? data[groupIdx].label : '';
+              return BarTooltipItem(
+                '$label\n',
+                GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _white),
+                children: [
+                  TextSpan(
+                    text: rod.toY.toInt().toString(),
+                    style: GoogleFonts.manrope(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: _white,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        barGroups: List.generate(data.length, (i) {
+          return BarChartGroupData(
+            x: i,
+            barRods: [
+              BarChartRodData(
+                toY: data[i].count.toDouble(),
+                width: data.length > 7 ? 12 : 20,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(6)),
+                gradient: const LinearGradient(
+                  colors: [_primary, _primaryLight],
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                ),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  static const _monthNames = {
+    '01': 'January', '02': 'February', '03': 'March',
+    '04': 'April',   '05': 'May',      '06': 'June',
+    '07': 'July',    '08': 'August',   '09': 'September',
+    '10': 'October', '11': 'November', '12': 'December',
+  };
+
+  /// Shorten a date label for chart X-axis display.
+  /// "2026-04-07" → "April 07",  "2026-14" → "W14",  "2026-04" → "April"
+  String _shortLabel(String label) {
+    final parts = label.split('-');
+    if (parts.length == 3) {
+      final month = _monthNames[parts[1]] ?? parts[1];
+      return '$month ${parts[2]}';
+    }
+    if (parts.length == 2 && parts[1].length <= 2) {
+      return _monthNames[parts[1]] ?? parts[1];
+    }
+    if (parts.length == 2) return 'W${parts[1]}';
+    return label;
   }
 
   // ── User Alerts Leaderboard ──────────────────────────────────────────────────
