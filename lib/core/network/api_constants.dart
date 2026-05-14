@@ -33,4 +33,8 @@ class ApiConstants {
 
   // Officer confirm — assign a worker to an alert
   static const String officerConfirmPath = '/api/ppe-alerts/officerConfirm';
+
+  // Export — Report listing and PDF download
+  static const String exportFilteringPath = '/Export/export-filtering';
+  static const String exportDownloadPath  = '/Export/download';
 }

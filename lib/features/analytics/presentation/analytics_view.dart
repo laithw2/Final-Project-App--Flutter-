@@ -9,7 +9,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../cubit/analytics_cubit.dart';
+import '../cubit/reports_cubit.dart';
 import '../data/analytics_model.dart';
+import '../data/report_model.dart';
 import '../../safety_alerts/data/alert_model.dart';
 import '../../safety_alerts/presentation/officer/incident_detail_view.dart';
 
@@ -196,24 +198,9 @@ class _AnalyticsViewState extends State<AnalyticsView> {
             ),
           ],
         ),
-        // Export Report — UI only, backend not ready
+        // Export Report — opens the reports bottom sheet
         GestureDetector(
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'سيتم توفير تصدير التقرير قريباً',
-                  style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
-                  textDirection: TextDirection.rtl,
-                ),
-                backgroundColor: _primary,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-                margin: const EdgeInsets.all(16),
-              ),
-            );
-          },
+          onTap: () => _showReportsSheet(),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
@@ -1139,7 +1126,597 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       ),
     );
   }
+
+  // ── Reports Bottom Sheet ────────────────────────────────────────────────────
+
+  void _showReportsSheet() {
+    final reportsCubit = ReportsCubit()..loadReports(token: widget.token);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BlocProvider<ReportsCubit>.value(
+        value: reportsCubit,
+        child: _ReportsSheetBody(
+          token: widget.token,
+          onDispose: () => reportsCubit.close(),
+        ),
+      ),
+    );
+  }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Reports Bottom Sheet Body (extracted StatefulWidget)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ReportsSheetBody extends StatefulWidget {
+  const _ReportsSheetBody({required this.token, required this.onDispose});
+  final String token;
+  final VoidCallback onDispose;
+
+  @override
+  State<_ReportsSheetBody> createState() => _ReportsSheetBodyState();
+}
+
+class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
+  static const _primary      = Color(0xFF005EA4);
+  static const _primaryLight = Color(0xFF0077CE);
+  static const _textPrimary  = Color(0xFF191C1E);
+  static const _textSecondary= Color(0xFF48626E);
+  static const _textMuted    = Color(0xFF717880);
+  static const _white        = Colors.white;
+
+  static const _monthNamesAr = {
+    0:  'الكل',
+    1:  'يناير',    2:  'فبراير',  3:  'مارس',
+    4:  'أبريل',    5:  'مايو',    6:  'يونيو',
+    7:  'يوليو',    8:  'أغسطس',  9:  'سبتمبر',
+    10: 'أكتوبر',  11: 'نوفمبر',  12: 'ديسمبر',
+  };
+
+  late int _selectedYear;
+  int _selectedMonth = 0; // 0 = all months
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedYear = DateTime.now().year;
+  }
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  /// Computes from/to based on selected year+month and re-fetches.
+  void _fetchFiltered() {
+    String from;
+    String to;
+
+    if (_selectedMonth == 0) {
+      // Full year
+      from = '$_selectedYear-01-01';
+      to   = '$_selectedYear-12-31';
+    } else {
+      // Specific month — compute last day
+      final lastDay = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+      final mm = _selectedMonth.toString().padLeft(2, '0');
+      from = '$_selectedYear-$mm-01';
+      to   = '$_selectedYear-$mm-$lastDay';
+    }
+
+    context.read<ReportsCubit>().loadReports(
+      token: widget.token,
+      from: from,
+      to: to,
+    );
+  }
+
+  String _formatDate(DateTime d) {
+    final month = _monthNamesAr[d.month] ?? '';
+    return '$month ${d.day}, ${d.year}';
+  }
+  /// Reusable styled dropdown for filters.
+  Widget _filterDropdown<T>({
+    required IconData icon,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: _white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE4E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: _textPrimary.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: _primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<T>(
+                value: value,
+                isDense: true,
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: _textMuted),
+                style: GoogleFonts.cairo(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _textPrimary,
+                ),
+                items: items,
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.65,
+      minChildSize: 0.4,
+      maxChildSize: 0.9,
+      builder: (ctx, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFFF8F9FB),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            // ── Drag handle ──
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD0D5DD),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            // ── Header ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [_primary, _primaryLight],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.description_rounded,
+                        size: 20, color: _white),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'التقارير المتاحة',
+                          style: GoogleFonts.notoKufiArabic(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'اختر تقريراً لتحميله',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            color: _textMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECEEF0),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.close_rounded,
+                          size: 18, color: _textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: Color(0xFFE4E7EB)),
+
+            // ── Year & Month Filter ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Row(
+                children: [
+                  // Year picker
+                  Expanded(
+                    child: _filterDropdown<int>(
+                      icon: Icons.calendar_today_rounded,
+                      value: _selectedYear,
+                      items: List.generate(5, (i) {
+                        final y = DateTime.now().year - i;
+                        return DropdownMenuItem(value: y, child: Text('$y'));
+                      }),
+                      onChanged: (v) {
+                        if (v != null && v != _selectedYear) {
+                          setState(() => _selectedYear = v);
+                          _fetchFiltered();
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Month picker
+                  Expanded(
+                    child: _filterDropdown<int>(
+                      icon: Icons.date_range_rounded,
+                      value: _selectedMonth,
+                      items: List.generate(13, (i) {
+                        return DropdownMenuItem(
+                          value: i,
+                          child: Text(_monthNamesAr[i] ?? ''),
+                        );
+                      }),
+                      onChanged: (v) {
+                        if (v != null && v != _selectedMonth) {
+                          setState(() => _selectedMonth = v);
+                          _fetchFiltered();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Body ──
+            Expanded(
+              child: BlocBuilder<ReportsCubit, ReportsState>(
+                builder: (ctx, state) {
+                  if (state is ReportsLoading) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: _primary),
+                    );
+                  }
+                  if (state is ReportsError) {
+                    return _buildSheetError(ctx, state.message);
+                  }
+
+                  // Extract reports + openedIds from any loaded-family state
+                  List<ReportModel> reports = [];
+                  Set<String> openedIds = {};
+                  String? downloadingId;
+
+                  if (state is ReportsLoaded) {
+                    reports = state.reports;
+                    openedIds = state.openedIds;
+                  } else if (state is DownloadingReport) {
+                    reports = state.reports;
+                    openedIds = state.openedIds;
+                    downloadingId = state.downloadingId;
+                  } else if (state is DownloadSuccess) {
+                    reports = state.reports;
+                    openedIds = state.openedIds;
+                  }
+
+                  if (reports.isEmpty) {
+                    return _buildSheetEmpty();
+                  }
+
+                  return ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                    itemCount: reports.length,
+                    itemBuilder: (_, i) => _buildReportTile(
+                      ctx,
+                      reports[i],
+                      isLatest: i == 0,
+                      isNew: reports[i].flagged &&
+                          !openedIds.contains(reports[i].reportId),
+                      isDownloading: downloadingId == reports[i].reportId,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReportTile(
+    BuildContext ctx,
+    ReportModel report, {
+    required bool isLatest,
+    required bool isNew,
+    required bool isDownloading,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GestureDetector(
+        onTap: isDownloading
+            ? null
+            : () => ctx
+                .read<ReportsCubit>()
+                .downloadAndOpen(token: widget.token, reportId: report.reportId),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _white,
+            borderRadius: BorderRadius.circular(16),
+            border: isLatest
+                ? Border.all(color: _primary.withValues(alpha: 0.3), width: 1.5)
+                : null,
+            boxShadow: [
+              BoxShadow(
+                color: _textPrimary.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              // Icon
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isLatest
+                      ? const Color(0xFFD3E4FF)
+                      : const Color(0xFFECEEF0),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.picture_as_pdf_rounded,
+                  size: 22,
+                  color: isLatest ? _primary : _textMuted,
+                ),
+              ),
+              const SizedBox(width: 14),
+
+              // Text content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Badges row
+                    Row(
+                      children: [
+                        if (isLatest)
+                          Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [_primary, _primaryLight],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'الأحدث',
+                              style: GoogleFonts.cairo(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: _white,
+                              ),
+                            ),
+                          ),
+                        if (isNew)
+                          Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFDAD6),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFBA1A1A),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'جديد',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFFBA1A1A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (isLatest || isNew) const SizedBox(height: 6),
+
+                    // Summary
+                    Text(
+                      report.summary.isNotEmpty
+                          ? report.summary
+                          : 'تقرير ${_formatDate(report.createdAt)}',
+                      style: GoogleFonts.cairo(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+
+                    // Date
+                    Row(
+                      children: [
+                        const Icon(Icons.calendar_today_rounded,
+                            size: 12, color: _textMuted),
+                        const SizedBox(width: 4),
+                        Text(
+                          _formatDate(report.createdAt),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Download action
+              const SizedBox(width: 8),
+              if (isDownloading)
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: _primary,
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECEEF0),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.download_rounded,
+                      size: 18, color: _primary),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheetEmpty() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD3E4FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.folder_open_rounded,
+                  size: 32, color: _primary),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'لا توجد تقارير متاحة حالياً',
+              style: GoogleFonts.cairo(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: _textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheetError(BuildContext ctx, String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFDAD6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.cloud_off_rounded,
+                  size: 32, color: Color(0xFFBA1A1A)),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.cairo(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => ctx
+                  .read<ReportsCubit>()
+                  .loadReports(token: widget.token),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 20, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_primary, _primaryLight],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'إعادة المحاولة',
+                  style: GoogleFonts.cairo(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Donut Chart Painter
