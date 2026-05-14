@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/models/user_model.dart';
+import '../../../core/services/in_app_notification_service.dart';
 import '../../safety_alerts/cubit/alerts_notifier.dart';
 import '../../safety_alerts/presentation/worker_alerts_view.dart';
 import '../../worker_history/presentation/worker_history_view.dart';
@@ -59,6 +60,12 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
         _notifier.connectWebSocket(userId: userId);
       }
 
+      // Set up the notification tap callback → switch to alerts tab
+      _notifier.onNotificationTap = () {
+        setState(() => _selectedIndex = 1);
+        InAppNotificationService.instance.markAlertsScreenActive();
+      };
+
       // Load last alert for the home status card
       _notifier.loadLastAlert(token: token);
       // Load all alerts (splits into active/history)
@@ -90,6 +97,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    InAppNotificationService.instance.markAlertsScreenInactive();
     _statusPulseController.dispose();
     _notifier.dispose();
     _zoneNotifier.dispose();
@@ -892,7 +900,15 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   }) {
     final isActive = _selectedIndex == index;
     return GestureDetector(
-      onTap: () => setState(() => _selectedIndex = index),
+      onTap: () {
+        setState(() => _selectedIndex = index);
+        // Track when user is on the alerts tab
+        if (index == 1) {
+          InAppNotificationService.instance.markAlertsScreenActive();
+        } else {
+          InAppNotificationService.instance.markAlertsScreenInactive();
+        }
+      },
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

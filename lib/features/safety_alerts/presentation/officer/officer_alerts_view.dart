@@ -13,73 +13,36 @@ import 'incident_detail_view.dart';
 //  Officer Alerts View — entry point
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Provides its own [OfficerAlertsCubit] and displays the officer alert feed.
-/// Receives [token] and [userId] from the parent (OfficerHomeScreen).
-/// Manages WebSocket lifecycle: connects on foreground, disconnects on background.
-class OfficerAlertsView extends StatefulWidget {
+/// Displays the officer alert feed.
+///
+/// The [cubit] is owned and managed by the parent [OfficerHomeScreen] so the
+/// WebSocket stays alive across ALL bottom-nav tabs, not just this one.
+/// If no cubit is provided, the view looks for one in the widget tree via
+/// `context.read<OfficerAlertsCubit>()`.
+class OfficerAlertsView extends StatelessWidget {
   const OfficerAlertsView({
     super.key,
     required this.token,
-    required this.userId,
+    this.cubit,
   });
 
   final String token;
-  final String userId;
 
-  @override
-  State<OfficerAlertsView> createState() => _OfficerAlertsViewState();
-}
-
-class _OfficerAlertsViewState extends State<OfficerAlertsView>
-    with WidgetsBindingObserver {
-  late final OfficerAlertsCubit _cubit;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _cubit = OfficerAlertsCubit()
-      ..loadAlerts(token: widget.token)
-      ..connectWebSocket(userId: widget.userId);
-  }
-
-  /// Respond to app going background / returning to foreground.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        // App came back to foreground — reconnect WebSocket.
-        debugPrint('🔵 App resumed → reconnecting Officer WebSocket');
-        _cubit.connectWebSocket(userId: widget.userId);
-        break;
-      case AppLifecycleState.paused:
-      case AppLifecycleState.inactive:
-      case AppLifecycleState.detached:
-        // App went to background — disconnect WebSocket.
-        debugPrint('🟡 App backgrounded → disconnecting Officer WebSocket');
-        _cubit.disconnectWebSocket();
-        break;
-      case AppLifecycleState.hidden:
-        // Hidden state (desktop/web) — treat same as paused.
-        debugPrint('🟡 App hidden → disconnecting Officer WebSocket');
-        _cubit.disconnectWebSocket();
-        break;
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _cubit.close();
-    super.dispose();
-  }
+  /// Optional externally-owned cubit. When provided, used directly.
+  /// When null, the view reads from the nearest BlocProvider in the tree.
+  final OfficerAlertsCubit? cubit;
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: _cubit,
-      child: _OfficerAlertsBody(token: widget.token),
-    );
+    // If a cubit was provided directly, wrap in BlocProvider.value;
+    // otherwise assume the parent already provides one.
+    if (cubit != null) {
+      return BlocProvider.value(
+        value: cubit!,
+        child: _OfficerAlertsBody(token: token),
+      );
+    }
+    return _OfficerAlertsBody(token: token);
   }
 }
 

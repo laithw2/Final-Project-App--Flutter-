@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/models/user_model.dart';
+import '../../../core/services/in_app_notification_service.dart';
+import '../../safety_alerts/cubit/officer_alerts_cubit.dart';
 import '../../safety_alerts/presentation/officer/officer_alerts_view.dart';
 import '../../analytics/presentation/analytics_view.dart';
 
@@ -13,17 +16,25 @@ class OfficerHomeScreen extends StatefulWidget {
 }
 
 class _OfficerHomeScreenState extends State<OfficerHomeScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _selectedIndex = 0;
   bool _isGridLayout = false;
   AppUser? _currentUser;
+  bool _cubitInitialised = false;
 
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
+  /// Cubit owned at the dashboard level so the WebSocket stays alive
+  /// across ALL tabs — not just the alerts tab.
+  late final OfficerAlertsCubit _alertsCubit;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    _alertsCubit = OfficerAlertsCubit();
 
     // Pulse animation for the "Live Monitoring Active" dot
     _pulseController = AnimationController(
@@ -39,12 +50,55 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _currentUser ??= ModalRoute.of(context)?.settings.arguments as AppUser?;
+    if (!_cubitInitialised) {
+      _cubitInitialised = true;
+      _currentUser = ModalRoute.of(context)?.settings.arguments as AppUser?;
+
+      final token  = _currentUser?.token  ?? '';
+      final userId = _currentUser?.userId ?? '';
+
+      // Load alerts and connect WebSocket ONCE at dashboard level
+      _alertsCubit.loadAlerts(token: token);
+      if (userId.isNotEmpty) {
+        _alertsCubit.connectWebSocket(userId: userId);
+      }
+
+      // Notification tap → switch to alerts tab
+      _alertsCubit.onNotificationTap = () {
+        setState(() => _selectedIndex = 1);
+        InAppNotificationService.instance.markAlertsScreenActive();
+      };
+    }
+  }
+
+  /// Manage WebSocket lifecycle on app foreground/background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    final userId = _currentUser?.userId ?? '';
+    if (userId.isEmpty) return;
+
+    switch (state) {
+      case AppLifecycleState.resumed:
+        debugPrint('🔵 App resumed → reconnecting Officer WebSocket');
+        _alertsCubit.connectWebSocket(userId: userId);
+        break;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+        debugPrint('🟡 App backgrounded → disconnecting Officer WebSocket');
+        _alertsCubit.disconnectWebSocket();
+        break;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    InAppNotificationService.instance.markAlertsScreenInactive();
     _pulseController.dispose();
+    _alertsCubit.close();
     super.dispose();
   }
 
@@ -154,8 +208,14 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
       case 0:
         return _buildOfficerHomeView();
       case 1:
-        // Officer Alerts — real data from API + WebSocket
-        return OfficerAlertsView(token: token, userId: userId);
+        // Officer Alerts — uses the dashboard-owned cubit (WebSocket persists)
+        return BlocProvider.value(
+          value: _alertsCubit,
+          child: OfficerAlertsView(
+            token: token,
+            cubit: _alertsCubit,
+          ),
+        );
       case 3:
         // Officer Analytics — dual-source dashboard
         return AnalyticsView(token: token, userId: userId);
@@ -740,6 +800,12 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
     return GestureDetector(
       onTap: () {
         setState(() => _selectedIndex = index);
+        // Track when user is on the alerts tab
+        if (index == 1) {
+          InAppNotificationService.instance.markAlertsScreenActive();
+        } else {
+          InAppNotificationService.instance.markAlertsScreenInactive();
+        }
       },
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(

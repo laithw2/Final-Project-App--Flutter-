@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
 import '../data/alerts_service.dart';
 
@@ -50,6 +51,10 @@ class AlertsNotifier extends ChangeNotifier {
 
   /// WebSocket channel for real-time updates
   WebSocketChannel? _channel;
+
+  /// Optional callback invoked when the user taps an in-app notification
+  /// banner. Set by the parent screen so the notifier can trigger navigation.
+  VoidCallback? onNotificationTap;
 
   // ── Read-only getters ─────────────────────────────────────────────────────
 
@@ -188,6 +193,12 @@ class AlertsNotifier extends ChangeNotifier {
       _lastAlert = alert;
     }
     notifyListeners();
+
+    // Show in-app notification banner
+    InAppNotificationService.instance.show(
+      alert: alert,
+      onTap: onNotificationTap,
+    );
   }
 
   /// Changes the active filter for the history list.

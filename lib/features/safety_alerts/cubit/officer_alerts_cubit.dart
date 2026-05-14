@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
 import '../data/alerts_service.dart';
 
@@ -121,6 +122,10 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
 
   /// Active filter — determines which API is called.
   AlertFilterMode _currentFilter = AlertFilterMode.all;
+
+  /// Optional callback invoked when the user taps an in-app notification
+  /// banner. Set by the parent view so the cubit can trigger navigation.
+  VoidCallback? onNotificationTap;
 
   // ── Public actions ────────────────────────────────────────────────────────
 
@@ -284,6 +289,12 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
 
     // Preserve all pagination fields — only prepend to the list
     emit(current.copyWith(alerts: updatedAlerts, newAlertIds: updatedNewIds));
+
+    // Show in-app notification banner
+    InAppNotificationService.instance.show(
+      alert: alert,
+      onTap: onNotificationTap,
+    );
   }
 
   /// Clears the "new" badge after the officer has tapped on the card.

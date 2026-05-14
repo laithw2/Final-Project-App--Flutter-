@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/utils/fcm_service.dart';
+import 'core/services/in_app_notification_service.dart';
 import 'features/auth/data/api_auth_service.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/dashboard/presentation/officer_home_screen.dart';
@@ -32,6 +33,9 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+
+    // Wire up the global in-app notification service to the navigator overlay
+    InAppNotificationService.instance.navigatorKey = _navigatorKey;
 
     // Handle FCM notification tap → navigate to IncidentDetailView
     FcmService.onNotificationTap = (alertId) {
@@ -87,9 +91,8 @@ class _MyAppState extends State<MyApp> {
         if (settings.name == '/officer-alerts') {
           final args = settings.arguments as Map<String, String>?;
           final token  = args?['token']  ?? '';
-          final userId = args?['userId'] ?? '';
           return MaterialPageRoute(
-            builder: (_) => OfficerAlertsView(token: token, userId: userId),
+            builder: (_) => OfficerAlertsView(token: token),
           );
         }
 
