@@ -8,6 +8,7 @@ import '../../safety_alerts/presentation/worker_alerts_view.dart';
 import '../../worker_history/presentation/worker_history_view.dart';
 import '../../zone_access/cubit/zone_access_notifier.dart';
 import '../../zone_access/presentation/worker_zone_access_view.dart';
+import '../../profile/presentation/profile_view.dart';
 
 class WorkerHomeScreen extends StatefulWidget {
   const WorkerHomeScreen({super.key});
@@ -201,6 +202,8 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
         return WorkerHistoryView(notifier: _notifier);
       case 3:
         return WorkerZoneAccessView(notifier: _zoneNotifier, token: token);
+      case 4:
+        return ProfileView(token: token);
       default:
         return Center(
           child: Text(

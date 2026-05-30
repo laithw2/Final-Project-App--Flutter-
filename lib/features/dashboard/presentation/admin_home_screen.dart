@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/models/user_model.dart';
 import '../../user_management/data/user_api_service.dart';
 import '../../user_management/presentation/admin_add_user_screen.dart';
+import '../../profile/presentation/profile_view.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -1483,42 +1484,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   //  PROFILE TAB
   // ══════════════════════════════════════
   Widget _buildProfileView() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFDDB3),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Icon(
-              Icons.account_circle_outlined,
-              size: 48,
-              color: Color(0xFF7F5300),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            _currentUser?.displayName ?? 'المدير',
-            style: GoogleFonts.notoKufiArabic(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF191C1E),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'الملف الشخصي — قريباً',
-            style: GoogleFonts.cairo(
-              fontSize: 14,
-              color: const Color(0xFF48626E),
-            ),
-          ),
-        ],
-      ),
-    );
+    final token = _currentUser?.token ?? '';
+    return ProfileView(token: token);
   }
 
   // ══════════════════════════════════════

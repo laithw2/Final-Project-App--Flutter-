@@ -7,6 +7,7 @@ import '../../../core/services/in_app_notification_service.dart';
 import '../../safety_alerts/cubit/officer_alerts_cubit.dart';
 import '../../safety_alerts/presentation/officer/officer_alerts_view.dart';
 import '../../analytics/presentation/analytics_view.dart';
+import '../../profile/presentation/profile_view.dart';
 
 class OfficerHomeScreen extends StatefulWidget {
   const OfficerHomeScreen({super.key});
@@ -219,6 +220,8 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
       case 3:
         // Officer Analytics — dual-source dashboard
         return AnalyticsView(token: token, userId: userId);
+      case 4:
+        return ProfileView(token: token);
       default:
         return Center(
           child: Text(
@@ -781,6 +784,12 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
                 activeIcon: Icons.leaderboard_rounded,
                 label: 'التحليلات',
                 index: 3,
+              ),
+              _buildNavItem(
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'الملف',
+                index: 4,
               ),
             ],
           ),

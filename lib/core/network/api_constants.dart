@@ -16,6 +16,9 @@ class ApiConstants {
   // Update user password
   static const String updatePasswordPath = '/users/updatePassword';
 
+  // Profile — search user by username or ID
+  static const String searchByKeyPath = '/users/SearchByKey';
+
   // Alerts — Worker feature
   static const String alertsByUsernamePath = '/api/Alerts/getByUserName';
   static const String confirmAlertPath = '/api/Alerts/confirmationAlert';
