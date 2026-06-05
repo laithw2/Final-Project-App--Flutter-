@@ -8,6 +8,7 @@ import '../../safety_alerts/cubit/officer_alerts_cubit.dart';
 import '../../safety_alerts/presentation/officer/officer_alerts_view.dart';
 import '../../analytics/presentation/analytics_view.dart';
 import '../../profile/presentation/profile_view.dart';
+import '../../../core/presentation/widgets/salamtak_header.dart';
 
 class OfficerHomeScreen extends StatefulWidget {
   const OfficerHomeScreen({super.key});
@@ -105,98 +106,52 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    final name = _currentUser?.displayName ?? '';
+    final initials = name.length >= 2
+        ? name.substring(0, 2).toUpperCase()
+        : 'SO';
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xFFF7F9FB),
-        body: Column(
-          children: [
-            _buildTopAppBar(),
-            Expanded(child: _buildBody()),
+        appBar: SalamtakHeader(
+          showProfileAvatar: true,
+          profileInitials: initials,
+          onProfileTap: () => setState(() => _selectedIndex = 4),
+          actions: [
+            Stack(
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.notifications_outlined,
+                    color: Color(0xFF717880),
+                    size: 24,
+                  ),
+                  onPressed: () => setState(() => _selectedIndex = 1),
+                ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFBA1A1A),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
+        body: _buildBody(),
         bottomNavigationBar: _buildBottomNav(),
       ),
     );
   }
 
-  // ════════════════════════════════════════
-  //  APP BAR (Custom)
-  // ════════════════════════════════════════
-  Widget _buildTopAppBar() {
-    final initials =
-        _currentUser?.displayName.substring(0, 2).toUpperCase() ?? 'SO';
-
-    return Container(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 16,
-        bottom: 16,
-        left: 24,
-        right: 24,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F9FB),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white.withValues(alpha: 0.1), Colors.transparent],
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.security_rounded,
-                color: Color(0xFF005EA4), // Primary
-                size: 32,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'سلامتك',
-                style: GoogleFonts.notoKufiArabic(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFF005EA4),
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFD3E4FF), // primary_container (approximated)
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  initials,
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF001C38),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              IconButton(
-                icon: const Icon(
-                  Icons.logout_rounded,
-                  color: Color(0xFF717880),
-                ),
-                onPressed: () {
-                  Navigator.pushReplacementNamed(context, '/login');
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   // ════════════════════════════════════════
   //  BODY ROUTING

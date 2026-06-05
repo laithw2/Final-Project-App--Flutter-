@@ -5,22 +5,24 @@ import '../../../core/network/api_constants.dart';
 
 // ── API User model ──
 class ApiUser {
-  final String txtId;
-  final String txtName;
+  final String id;
+  final String fullName;
   final String username;
-  final int intLevel;
+  final String? phone;
+  final int role;
   final String? imgImage;
   final Uint8List? imageBytes;
-  final bool userStatus;
+  final bool active;
 
   ApiUser({
-    required this.txtId,
-    required this.txtName,
+    required this.id,
+    required this.fullName,
     required this.username,
-    required this.intLevel,
+    this.phone,
+    required this.role,
     this.imgImage,
     this.imageBytes,
-    required this.userStatus,
+    required this.active,
   });
 
   factory ApiUser.fromJson(Map<String, dynamic> json) {
@@ -37,13 +39,14 @@ class ApiUser {
     }
 
     return ApiUser(
-      txtId: json['txtId'] as String? ?? '',
-      txtName: json['txtName'] as String? ?? '',
+      id: json['id'] as String? ?? '',
+      fullName: json['fullName'] as String? ?? '',
       username: json['username'] as String? ?? '',
-      intLevel: json['intLevel'] as int? ?? 2,
+      phone: json['phone'] as String?,
+      role: json['role'] as int? ?? 2,
       imgImage: imgStr,
       imageBytes: decodedBytes,
-      userStatus: json['userStatus'] as bool? ?? false,
+      active: json['active'] as bool? ?? false,
     );
   }
 
@@ -52,7 +55,7 @@ class ApiUser {
 
   /// 0 = مدير, 1 = مسؤول سلامة, 2 = عامل
   String get roleArabic {
-    switch (intLevel) {
+    switch (role) {
       case 0:
         return 'مدير';
       case 1:
@@ -66,16 +69,16 @@ class ApiUser {
 
   /// First 2 characters of name for avatar initials
   String get avatarInitials {
-    final parts = txtName.trim().split(' ');
+    final parts = fullName.trim().split(' ');
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}';
     }
-    return txtName.isNotEmpty
-        ? txtName.substring(0, txtName.length.clamp(0, 2))
+    return fullName.isNotEmpty
+        ? fullName.substring(0, fullName.length.clamp(0, 2))
         : '؟';
   }
 
-  String get statusArabic => userStatus ? 'نشط' : 'غير نشط';
+  String get statusArabic => active ? 'نشط' : 'غير نشط';
 }
 
 // ── User API Service ──

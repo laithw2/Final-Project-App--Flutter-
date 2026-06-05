@@ -8,8 +8,7 @@ class UserProfile {
   final String fullName;
   final String username;
   final String? phone;
-  final int level;
-  final String role;
+  final int role;
   final String? imgImage;
   final Uint8List? imageBytes;
   final bool active;
@@ -19,7 +18,6 @@ class UserProfile {
     required this.fullName,
     required this.username,
     this.phone,
-    required this.level,
     required this.role,
     this.imgImage,
     this.imageBytes,
@@ -44,8 +42,7 @@ class UserProfile {
       fullName: json['fullName'] as String? ?? '',
       username: json['username'] as String? ?? '',
       phone: json['phone'] as String?,
-      level: json['level'] as int? ?? 2,
-      role: json['role'] as String? ?? 'Worker',
+      role: json['role'] as int? ?? 2,
       imgImage: imgStr,
       imageBytes: decodedBytes,
       active: json['active'] as bool? ?? false,
@@ -57,15 +54,15 @@ class UserProfile {
 
   // ── Arabic helpers ───────────────────────────────────────────────────────
 
-  /// Arabic role label based on [level].
-  String get roleArabic => switch (level) {
+  /// Arabic role label based on [role].
+  String get roleArabic => switch (role) {
     0 => 'مدير النظام',
     1 => 'مسؤول سلامة',
     _ => 'عامل',
   };
 
   /// English role label for the badge.
-  String get roleEnglish => switch (level) {
+  String get roleEnglish => switch (role) {
     0 => 'System Admin',
     1 => 'Safety Officer',
     _ => 'General Worker',
@@ -75,14 +72,14 @@ class UserProfile {
   String get statusArabic => active ? 'نشط' : 'غير نشط';
 
   /// Role badge color.
-  Color get roleColor => switch (level) {
+  Color get roleColor => switch (role) {
     0 => const Color(0xFF6A1B9A),   // deep purple for admin
     1 => const Color(0xFF005EA4),   // brand blue for officer
     _ => const Color(0xFF48626E),   // muted blue-grey for worker
   };
 
   /// Role badge background color.
-  Color get roleBgColor => switch (level) {
+  Color get roleBgColor => switch (role) {
     0 => const Color(0xFFF3E5F5),   // light purple
     1 => const Color(0xFFD3E4FF),   // light blue
     _ => const Color(0xFFECEEF0),   // light grey

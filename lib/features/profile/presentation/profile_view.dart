@@ -655,7 +655,7 @@ class _ProfileBody extends StatelessWidget {
 
   void _showSystemSettingsSheet(BuildContext context, UserProfile profile) {
     bool notificationsEnabled = true;
-    final bool isAdmin = profile.level == 0;
+    final bool isAdmin = profile.role == 0;
 
     showModalBottomSheet(
       context: context,

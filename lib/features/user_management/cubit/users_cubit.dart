@@ -34,13 +34,13 @@ class UserManagementLoaded extends UserManagementState {
   int get totalCount => users.length;
 
   /// Admin (level 0) count.
-  int get adminCount => users.where((u) => u.intLevel == 0).length;
+  int get adminCount => users.where((u) => u.role == 0).length;
 
   /// Safety officer (level 1) count.
-  int get officerCount => users.where((u) => u.intLevel == 1).length;
+  int get officerCount => users.where((u) => u.role == 1).length;
 
   /// Worker (level 2) count.
-  int get workerCount => users.where((u) => u.intLevel == 2).length;
+  int get workerCount => users.where((u) => u.role == 2).length;
 
   /// Filter users by search query (name, username, or Arabic role).
   List<ApiUser> filterByQuery(String query) {
@@ -48,7 +48,7 @@ class UserManagementLoaded extends UserManagementState {
     final q = query.toLowerCase();
     return users
         .where((u) =>
-            u.txtName.toLowerCase().contains(q) ||
+            u.fullName.toLowerCase().contains(q) ||
             u.username.toLowerCase().contains(q) ||
             u.roleArabic.contains(q))
         .toList();

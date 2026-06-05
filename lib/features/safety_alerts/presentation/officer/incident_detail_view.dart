@@ -96,8 +96,8 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
         onWorkerSelected: (worker) async {
           // 1. Optimistically update local state so the UI responds instantly
           final updated = _alert.copyWithWorker(
-            workerId:   worker.txtId,
-            workerName: worker.txtName,
+            workerId:   worker.id,
+            workerName: worker.fullName,
           );
           setState(() => _alert = updated);
 
@@ -138,9 +138,9 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
           try {
             await ctx.read<OfficerAlertsCubit>().assignWorker(
               alertId:           _alert.alertId,
-              workerUsername:    worker.txtName,  // backend expects username
-              workerUserId:      worker.txtId,
-              workerDisplayName: worker.txtName,
+              workerUsername:    worker.fullName,  // backend expects username
+              workerUserId:      worker.id,
+              workerDisplayName: worker.fullName,
             );
 
             if (!mounted) return;
@@ -859,8 +859,8 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
   Future<void> _loadWorkers() async {
     try {
       final users = await UserApiService.fetchUsers(token: widget.token);
-      // Filter workers only (intLevel == 2)
-      final workers = users.where((u) => u.intLevel == 2).toList();
+      // Filter workers only (role == 2)
+      final workers = users.where((u) => u.role == 2).toList();
       setState(() {
         _workers  = workers;
         _filtered = workers;
@@ -879,7 +879,7 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
     setState(() {
       _filtered = _workers
           .where((w) =>
-              w.txtName.toLowerCase().contains(query) ||
+              w.fullName.toLowerCase().contains(query) ||
               w.username.toLowerCase().contains(query))
           .toList();
     });
@@ -1062,7 +1062,7 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        worker.txtName,
+                        worker.fullName,
                         style: GoogleFonts.cairo(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -1085,7 +1085,7 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: worker.userStatus
+                    color: worker.active
                         ? const Color(0xFF004881)
                         : const Color(0xFF717880),
                     shape: BoxShape.circle,

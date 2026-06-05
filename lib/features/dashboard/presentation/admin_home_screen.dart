@@ -4,6 +4,7 @@ import '../../../core/models/user_model.dart';
 import '../../user_management/data/user_api_service.dart';
 import '../../user_management/presentation/admin_add_user_screen.dart';
 import '../../profile/presentation/profile_view.dart';
+import '../../../core/presentation/widgets/salamtak_header.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -61,25 +62,32 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final q = _searchQuery.toLowerCase();
     return _users
         .where((u) =>
-            u.txtName.toLowerCase().contains(q) ||
+            u.fullName.toLowerCase().contains(q) ||
             u.username.toLowerCase().contains(q) ||
             u.roleArabic.contains(q))
         .toList();
   }
 
-  int get _adminCount => _users.where((u) => u.intLevel == 0).length;
+  int get _adminCount => _users.where((u) => u.role == 0).length;
 
   @override
   Widget build(BuildContext context) {
+    final initials = (_currentUser?.displayName ?? '').length >= 2
+        ? _currentUser!.displayName.substring(0, 2).toUpperCase()
+        : 'AD';
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xFFF7F9FB),
-        body: SafeArea(
-          child: _currentNavIndex == 0
-              ? _buildUsersView()
-              : _buildProfileView(),
+        appBar: SalamtakHeader(
+          showProfileAvatar: true,
+          profileInitials: initials,
+          onProfileTap: () => setState(() => _currentNavIndex = 1),
         ),
+        body: _currentNavIndex == 0
+            ? _buildUsersView()
+            : _buildProfileView(),
         floatingActionButton: _currentNavIndex == 0
             ? FloatingActionButton(
                 onPressed: () async {
@@ -109,33 +117,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Widget _buildUsersView() {
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 24, 0),
-            child: Row(
-              children: [
-                Image.asset('images/logo.png', width: 32, height: 32),
-                const SizedBox(width: 8),
-                Text(
-                  'سلامتك',
-                  style: GoogleFonts.notoKufiArabic(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF005EA4),
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.logout_rounded,
-                      color: Color(0xFF717880)),
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(context, '/login');
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
+
 
         SliverToBoxAdapter(
           child: Padding(
@@ -456,7 +438,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      u.txtName,
+                      u.fullName,
                       style: GoogleFonts.notoKufiArabic(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -478,7 +460,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: u.userStatus
+                  color: u.active
                       ? const Color(0xFF2E7D32).withValues(alpha: 0.12)
                       : const Color(0xFF717880).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
@@ -488,7 +470,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   style: GoogleFonts.cairo(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: u.userStatus
+                    color: u.active
                         ? const Color(0xFF2E7D32)
                         : const Color(0xFF717880),
                   ),
@@ -621,7 +603,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   //  CHANGE ROLE BOTTOM SHEET
   // ══════════════════════════════════════
   void _showChangeRoleSheet(ApiUser user) {
-    int selectedLevel = user.intLevel;
+    int selectedLevel = user.role;
     bool isUpdating = false;
 
     showModalBottomSheet(
@@ -673,7 +655,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                user.txtName,
+                                user.fullName,
                                 style: GoogleFonts.notoKufiArabic(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
@@ -719,18 +701,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       height: 50,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          gradient: selectedLevel != user.intLevel
+                          gradient: selectedLevel != user.role
                               ? const LinearGradient(
                                   colors: [Color(0xFF005EA4), Color(0xFF0077CE)],
                                 )
                               : null,
-                          color: selectedLevel == user.intLevel
+                          color: selectedLevel == user.role
                               ? const Color(0xFFF2F4F6)
                               : null,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: ElevatedButton(
-                          onPressed: (selectedLevel == user.intLevel || isUpdating)
+                          onPressed: (selectedLevel == user.role || isUpdating)
                               ? null
                               : () async {
                                   setSheetState(() => isUpdating = true);
@@ -783,7 +765,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                   style: GoogleFonts.cairo(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: selectedLevel != user.intLevel ? Colors.white : const Color(0xFF717880),
+                                    color: selectedLevel != user.role ? Colors.white : const Color(0xFF717880),
                                   ),
                                 ),
                         ),
@@ -1258,7 +1240,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         style: GoogleFonts.cairo(fontSize: 13, color: const Color(0xFF48626E), height: 1.5),
                         children: [
                           const TextSpan(text: 'هل أنت متأكد من حذف '),
-                          TextSpan(text: user.txtName,
+                          TextSpan(text: user.fullName,
                               style: GoogleFonts.cairo(fontWeight: FontWeight.w700, color: const Color(0xFF191C1E))),
                           const TextSpan(text: '؟\nلا يمكن التراجع عن هذا الإجراء.'),
                         ],
