@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/analytics_model.dart';
 import '../data/analytics_service.dart';
 import '../../safety_alerts/data/alert_model.dart';
-import '../../safety_alerts/data/alerts_service.dart';
+import '../../safety_alerts/data/alerts_repository.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Chart Period Enum
@@ -32,7 +32,7 @@ class AnalyticsLoaded extends AnalyticsState {
   /// Stats from GET /api/dashboard/officerDashboard
   final OfficerDashboardStats stats;
 
-  /// The two most-recent alerts from GET /api/Alerts (sorted newest-first).
+  /// The two most-recent alerts (sorted newest-first).
   /// Empty list = no alerts available (show fallback message in UI).
   final List<AlertModel> recentEvents;
 
@@ -113,16 +113,23 @@ class AnalyticsCubit extends Cubit<AnalyticsState> {
     }
   }
 
-  /// Fetches all officer alerts, sorts newest-first, and returns the first 2.
+  /// Fetches all officer alerts via the aggregator, sorts newest-first,
+  /// and returns the first 2.
   /// Returns an empty list on any error so the dashboard can still load.
   static Future<List<AlertModel>> _fetchRecentEvents({
     required String token,
   }) async {
     try {
-      final all = await AlertsService.fetchOfficerAlerts(token: token);
-      // Ensure newest-first order, then take the first two.
-      all.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      return all.take(2).toList();
+      const repo = AlertsRepository();
+      final result = await repo.getUnifiedAlerts(
+        token: token,
+        page: 1,
+        limit: 5, // Small limit — we only need the 2 most recent
+        filterMode: AlertFilterMode.all,
+        typeFilter: AlertTypeFilter.all,
+      );
+      // Already sorted newest-first by the repository; take the first two.
+      return result.alerts.take(2).toList();
     } catch (e) {
       debugPrint('AnalyticsCubit._fetchRecentEvents error (non-fatal): $e');
       return [];

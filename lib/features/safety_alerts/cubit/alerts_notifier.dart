@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
+import '../data/alerts_repository.dart';
 import '../data/alerts_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,6 +27,9 @@ enum AlertHistoryFilter { all, ppe, zone, fall }
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AlertsNotifier extends ChangeNotifier {
+  // ── Dependencies ────────────────────────────────────────────────────────
+  final AlertsRepository _repository = const AlertsRepository();
+
   // ── State fields ─────────────────────────────────────────────────────────
 
   AlertsStatus _status        = AlertsStatus.initial;
@@ -97,19 +101,23 @@ class AlertsNotifier extends ChangeNotifier {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  /// Fetches all alerts for [username] and splits them into active / history.
+  /// Fetches all alerts for the worker from the new per-type endpoints
+  /// (PPE + Fall, concurrently via [AlertsRepository]) and splits them
+  /// into active / history.
+  ///
+  /// [userId] is embedded in the API path: `/api/ppe-alerts/user/{userId}`.
   Future<void> loadAlerts({
     required String token,
-    required String username,
+    required String userId,
   }) async {
     _status = AlertsStatus.loading;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final all = await AlertsService.fetchAlertsByUsername(
+      final all = await _repository.getUnifiedWorkerAlerts(
+        userId: userId,
         token: token,
-        username: username,
       );
 
       _activeAlerts.clear();
@@ -123,7 +131,8 @@ class AlertsNotifier extends ChangeNotifier {
         }
       }
 
-      // Sort newest-first
+      // Already sorted newest-first by the repository, but re-sort each
+      // sub-list independently since we split by conf status.
       _activeAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       _confirmedHistory.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 

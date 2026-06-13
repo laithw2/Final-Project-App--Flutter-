@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../cubit/officer_alerts_cubit.dart';
 import '../../data/alert_model.dart';
+import '../../data/alerts_repository.dart';
 import 'incident_detail_view.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -133,9 +134,16 @@ class _OfficerAlertsBodyState extends State<_OfficerAlertsBody> {
           // ── Vigilant Gradient Header ──────────────────────────────────────
           SliverToBoxAdapter(child: _buildHeader(alerts.length)),
 
-          // ── Filter toggle ─────────────────────────────────────────────────
+          // ── Filter toggle (الكل / عامل مجهول) ─────────────────────────────
           SliverToBoxAdapter(
             child: _FilterToggle(currentFilter: state.currentFilter),
+          ),
+
+          // ── Type filter chips (الكل / معدات / سقوط / منطقة) ────────────────
+          SliverToBoxAdapter(
+            child: _TypeFilterChips(
+              currentTypeFilter: state.currentTypeFilter,
+            ),
           ),
 
           // ── Empty state ──────────────────────────────────────────────────
@@ -516,6 +524,108 @@ class _FilterToggle extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Type Filter Chips — الكل / معدات الوقاية / سقوط / منطقة محظورة
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _TypeFilterChips extends StatelessWidget {
+  const _TypeFilterChips({required this.currentTypeFilter});
+  final AlertTypeFilter currentTypeFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _chip(
+              context,
+              label: 'الكل',
+              icon: Icons.dashboard_rounded,
+              color: const Color(0xFF005EA4),
+              filter: AlertTypeFilter.all,
+            ),
+            const SizedBox(width: 8),
+            _chip(
+              context,
+              label: 'معدات الوقاية',
+              icon: Icons.engineering_rounded,
+              color: const Color(0xFFBA1A1A),
+              filter: AlertTypeFilter.ppe,
+            ),
+            const SizedBox(width: 8),
+            _chip(
+              context,
+              label: 'سقوط',
+              icon: Icons.personal_injury_outlined,
+              color: const Color(0xFF7F5300),
+              filter: AlertTypeFilter.fall,
+            ),
+            const SizedBox(width: 8),
+            _chip(
+              context,
+              label: 'منطقة محظورة',
+              icon: Icons.warning_amber_rounded,
+              color: const Color(0xFFD97706),
+              filter: AlertTypeFilter.zone,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required Color color,
+    required AlertTypeFilter filter,
+  }) {
+    final isActive = currentTypeFilter == filter;
+
+    return GestureDetector(
+      onTap: () =>
+          context.read<OfficerAlertsCubit>().changeTypeFilter(filter),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? color.withValues(alpha: 0.12) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isActive
+                ? color.withValues(alpha: 0.5)
+                : const Color(0xFFDDE3EA),
+            width: isActive ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: isActive ? color : const Color(0xFF717880),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: GoogleFonts.cairo(
+                fontSize: 12,
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                color: isActive ? color : const Color(0xFF717880),
+              ),
+            ),
+          ],
         ),
       ),
     );

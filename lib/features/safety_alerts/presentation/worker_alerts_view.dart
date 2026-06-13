@@ -246,7 +246,8 @@ class WorkerAlertsView extends StatelessWidget {
 
                   // Extra details (PPE / ZONE / FALL)
                   if (alert.type == AlertType.ppe &&
-                      alert.missingItem != null) ...[
+                      alert.missingItem != null &&
+                      alert.missingItem!.trim().isNotEmpty) ...[
                     const SizedBox(height: 6),
                     _buildDetailChip(Icons.label_outline, alert.missingItem!),
                   ],

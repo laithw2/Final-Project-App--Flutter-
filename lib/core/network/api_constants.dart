@@ -19,17 +19,25 @@ class ApiConstants {
   // Profile — search user by username or ID
   static const String searchByKeyPath = '/users/SearchByKey';
 
-  // Alerts — Worker feature
+  // Alerts — Worker feature (legacy)
   static const String alertsByUsernamePath = '/api/Alerts/getByUserName';
   static const String confirmAlertPath = '/api/Alerts/confirmationAlert';
   static const String lastAlertPath = '/api/Alerts/lastAlert';
 
-  // Alerts — Officer feature (all alerts, no username filter)
-  static const String officerAlertsPath = '/api/Alerts';
+  // Alerts — Worker feature: per-type endpoints (userId in path)
+  static const String workerPpeAlertsPath  = '/api/ppe-alerts/user/';
+  static const String workerFallAlertsPath = '/api/fall-alerts/user/';
+  // Zone alerts for workers — NOT READY YET (backend pending)
 
-  // Alerts — Unknown-worker alerts only (officer confirm flow)
-  static const String unknownWorkerAlertsPath =
-      '/api/Alerts/getAlertsToConfirm';
+  // Alerts — Officer feature: Known Workers (imgImage is null)
+  static const String ppeKnownAlertsPath  = '/api/ppe-alerts/allAlerts';
+  static const String fallKnownAlertsPath = '/api/fall-alerts/allAlerts';
+  static const String zoneKnownAlertsPath = '/api/zone-alerts/allAlerts';
+
+  // Alerts — Officer feature: Unknown Workers (imgImage contains base64)
+  static const String ppeUnknownAlertsPath  = '/api/ppe-alerts/getAlertsToConfirm';
+  static const String fallUnknownAlertsPath = '/api/fall-alerts/getAlertsToConfirm';
+  static const String zoneUnknownAlertsPath = '/api/zone-alerts/getAlertsToConfirm';
 
   // Dashboard — Officer analytics summary
   static const String officerDashboardPath = '/api/dashboard/officerDashboard';

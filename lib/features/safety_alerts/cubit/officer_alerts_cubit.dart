@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
+import '../data/alerts_repository.dart';
 import '../data/alerts_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -14,10 +15,14 @@ import '../data/alerts_service.dart';
 const int _kPageLimit = 20;
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Filter mode — which API feeds the list
+//  Filter enums are defined in alerts_repository.dart:
+//    • AlertFilterMode { all, unknown }
+//    • AlertTypeFilter { all, ppe, fall, zone }
+//
+//  Re-exported here so the UI can import from a single file.
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum AlertFilterMode { all, unknown }
+// (AlertFilterMode and AlertTypeFilter are imported from alerts_repository.dart)
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  States
@@ -44,7 +49,8 @@ class OfficerAlertsLoaded extends OfficerAlertsState {
   /// The last page number that was successfully fetched.
   final int currentPage;
 
-  /// True when an API page returned fewer items than [_kPageLimit] (no more data).
+  /// True when ALL concurrently dispatched endpoints returned fewer items
+  /// than [_kPageLimit] — i.e., no more data on any table.
   final bool hasReachedMax;
 
   /// True while a fetchMore request is in-flight (shows bottom loader in UI).
@@ -53,6 +59,9 @@ class OfficerAlertsLoaded extends OfficerAlertsState {
   /// Which API feed is active: all alerts or unknown-worker only.
   final AlertFilterMode currentFilter;
 
+  /// Which alert type is active: all, ppe, fall, or zone.
+  final AlertTypeFilter currentTypeFilter;
+
   const OfficerAlertsLoaded({
     required this.alerts,
     this.newAlertIds = const {},
@@ -60,6 +69,7 @@ class OfficerAlertsLoaded extends OfficerAlertsState {
     this.hasReachedMax = false,
     this.isFetchingMore = false,
     this.currentFilter = AlertFilterMode.all,
+    this.currentTypeFilter = AlertTypeFilter.all,
   });
 
   OfficerAlertsLoaded copyWith({
@@ -69,6 +79,7 @@ class OfficerAlertsLoaded extends OfficerAlertsState {
     bool? hasReachedMax,
     bool? isFetchingMore,
     AlertFilterMode? currentFilter,
+    AlertTypeFilter? currentTypeFilter,
   }) {
     return OfficerAlertsLoaded(
       alerts: alerts ?? this.alerts,
@@ -77,6 +88,7 @@ class OfficerAlertsLoaded extends OfficerAlertsState {
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       isFetchingMore: isFetchingMore ?? this.isFetchingMore,
       currentFilter: currentFilter ?? this.currentFilter,
+      currentTypeFilter: currentTypeFilter ?? this.currentTypeFilter,
     );
   }
 }
@@ -109,19 +121,25 @@ class OfficerAlertsAssignSuccess extends OfficerAlertsState {
 //  Cubit
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Manages officer alert state: paginated REST fetch, WebSocket real-time push,
-/// and manual worker assignment.
+/// Manages officer alert state: paginated REST fetch via the aggregator
+/// repository, WebSocket real-time push, and manual worker assignment.
 class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
   OfficerAlertsCubit() : super(const OfficerAlertsInitial());
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSubscription;
 
+  // ── Dependencies ──────────────────────────────────────────────────────────
+  final AlertsRepository _repository = const AlertsRepository();
+
   // ── token cache (set on first loadAlerts, reused for fetchMore) ───────────
   String _token = '';
 
-  /// Active filter — determines which API is called.
+  /// Active worker-anonymity filter — determines known vs unknown endpoints.
   AlertFilterMode _currentFilter = AlertFilterMode.all;
+
+  /// Active alert-type filter — determines which type endpoints to dispatch.
+  AlertTypeFilter _currentTypeFilter = AlertTypeFilter.all;
 
   /// Optional callback invoked when the user taps an in-app notification
   /// banner. Set by the parent view so the cubit can trigger navigation.
@@ -137,6 +155,14 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
     await _loadPage1();
   }
 
+  /// Switches the alert type filter (all / ppe / fall / zone).
+  /// Resets pagination and loads page 1 from the selected API combination.
+  Future<void> changeTypeFilter(AlertTypeFilter filter) async {
+    if (_currentTypeFilter == filter) return;
+    _currentTypeFilter = filter;
+    await _loadPage1();
+  }
+
   /// Fetches page 1 and resets all pagination state.
   Future<void> loadAlerts({required String token}) async {
     _token = token;
@@ -146,25 +172,21 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
   Future<void> _loadPage1() async {
     emit(const OfficerAlertsLoading());
     try {
-      final alerts = _currentFilter == AlertFilterMode.all
-          ? await AlertsService.fetchOfficerAlerts(
-              token: _token,
-              page: 1,
-              limit: _kPageLimit,
-            )
-          : await AlertsService.fetchUnknownWorkerAlerts(
-              token: _token,
-              page: 1,
-              limit: _kPageLimit,
-            );
-      // Sort newest-first
-      alerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      final result = await _repository.getUnifiedAlerts(
+        token: _token,
+        page: 1,
+        limit: _kPageLimit,
+        filterMode: _currentFilter,
+        typeFilter: _currentTypeFilter,
+      );
+
       emit(
         OfficerAlertsLoaded(
-          alerts: alerts,
+          alerts: result.alerts,
           currentPage: 1,
-          hasReachedMax: alerts.length < _kPageLimit,
+          hasReachedMax: result.hasReachedMax,
           currentFilter: _currentFilter,
+          currentTypeFilter: _currentTypeFilter,
         ),
       );
     } catch (e) {
@@ -193,28 +215,19 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
 
     try {
       final nextPage = current.currentPage + 1;
-      final newAlerts = _currentFilter == AlertFilterMode.all
-          ? await AlertsService.fetchOfficerAlerts(
-              token: _token,
-              page: nextPage,
-              limit: _kPageLimit,
-            )
-          : await AlertsService.fetchUnknownWorkerAlerts(
-              token: _token,
-              page: nextPage,
-              limit: _kPageLimit,
-            );
-
-      // Sort the new page newest-first before merging
-      newAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-
-      final reached = newAlerts.isEmpty || newAlerts.length < _kPageLimit;
+      final result = await _repository.getUnifiedAlerts(
+        token: _token,
+        page: nextPage,
+        limit: _kPageLimit,
+        filterMode: _currentFilter,
+        typeFilter: _currentTypeFilter,
+      );
 
       emit(
         current.copyWith(
-          alerts: [...current.alerts, ...newAlerts], // append
+          alerts: [...current.alerts, ...result.alerts], // append
           currentPage: nextPage,
-          hasReachedMax: reached,
+          hasReachedMax: result.hasReachedMax,
           isFetchingMore: false,
         ),
       );
@@ -271,17 +284,43 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
     debugPrint('⚪ Officer WebSocket cleanly disconnected (app backgrounded)');
   }
 
-  /// Inserts a live-arriving alert at index 0 (top) without affecting pagination.
+  /// Inserts a live-arriving alert at index 0 (top) without affecting
+  /// pagination.
   ///
-  /// When the "unknown workers" filter is active, only alerts with an unknown
-  /// worker are added to the list (matching the API filter).
+  /// Dual-axis filtering:
+  ///   1. Worker anonymity: When "unknown workers" is active, skip alerts
+  ///      where the worker IS known.
+  ///   2. Alert type: When a specific type (PPE/FALL/ZONE) is active, skip
+  ///      alerts that don't match the selected type.
+  ///
+  /// The in-app notification banner is ALWAYS shown (regardless of filter)
+  /// so the officer is aware of all incoming alerts.
   void pushLiveAlert(AlertModel alert) {
     final current = state;
     if (current is! OfficerAlertsLoaded) return;
 
-    // Skip alerts that don't match the active filter
+    // Always show in-app notification banner regardless of active filter
+    InAppNotificationService.instance.show(
+      alert: alert,
+      onTap: onNotificationTap,
+    );
+
+    // ── Axis 1: Worker anonymity filter ─────────────────────────────────
     if (_currentFilter == AlertFilterMode.unknown && alert.isWorkerKnown) {
       return;
+    }
+
+    // ── Axis 2: Alert type filter ───────────────────────────────────────
+    if (_currentTypeFilter != AlertTypeFilter.all) {
+      final expectedType = switch (_currentTypeFilter) {
+        AlertTypeFilter.ppe  => AlertType.ppe,
+        AlertTypeFilter.fall => AlertType.fall,
+        AlertTypeFilter.zone => AlertType.zone,
+        AlertTypeFilter.all  => null, // unreachable
+      };
+      if (expectedType != null && alert.type != expectedType) {
+        return;
+      }
     }
 
     final updatedAlerts = [alert, ...current.alerts];
@@ -289,12 +328,6 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
 
     // Preserve all pagination fields — only prepend to the list
     emit(current.copyWith(alerts: updatedAlerts, newAlertIds: updatedNewIds));
-
-    // Show in-app notification banner
-    InAppNotificationService.instance.show(
-      alert: alert,
-      onTap: onNotificationTap,
-    );
   }
 
   /// Clears the "new" badge after the officer has tapped on the card.
@@ -311,7 +344,7 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
   ///
   /// State flow:
   ///   [OfficerAlertsAssigningWorker] → [OfficerAlertsAssignSuccess]
-  ///                                 \u2192 [OfficerAlertsError] (on failure,
+  ///                                 → [OfficerAlertsError] (on failure,
   ///                                      previous loaded state is restored)
   Future<void> assignWorker({
     required String alertId,

@@ -7,16 +7,25 @@ import 'package:flutter/material.dart';
 enum AlertType { ppe, zone, fall, unknown }
 
 AlertType _parseAlertType(String? raw) {
-  switch (raw?.toUpperCase()) {
-    case 'PPE':
-      return AlertType.ppe;
-    case 'ZONE':
-      return AlertType.zone;
-    case 'FALL':
-      return AlertType.fall;
-    default:
-      return AlertType.unknown;
-  }
+  if (raw == null || raw.isEmpty) return AlertType.unknown;
+  final normalized = raw.trim().toUpperCase().replaceAll(RegExp(r'[_\-\s]+'), '');
+  // Match PPE variants: "PPE", "ppe-alert", "PPE_VIOLATION", "ppeAlert", etc.
+  if (normalized.contains('PPE')) return AlertType.ppe;
+  // Match FALL variants: "FALL", "fall-alert", "FALL_ALERT", "fallAlert", etc.
+  if (normalized.contains('FALL')) return AlertType.fall;
+  // Match ZONE variants: "ZONE", "zone-alert", "ZONE_ALERT", "zoneAlert", etc.
+  if (normalized.contains('ZONE')) return AlertType.zone;
+  return AlertType.unknown;
+}
+
+/// Infers the [AlertType] from the API endpoint path.
+/// Used as a fallback when the JSON `type` field is missing or unparseable.
+AlertType _inferTypeFromPath(String path) {
+  final lower = path.toLowerCase();
+  if (lower.contains('ppe')) return AlertType.ppe;
+  if (lower.contains('fall')) return AlertType.fall;
+  if (lower.contains('zone')) return AlertType.zone;
+  return AlertType.unknown;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -60,6 +69,38 @@ class AlertModel {
       alertId: json['alertId'] as String? ?? '',
       type: _parseAlertType(rawType),
       rawType: rawType,
+      name: json['name'] as String? ?? '',
+      timestamp:
+          DateTime.tryParse(json['timestamp'] as String? ?? '') ??
+          DateTime.now(),
+      conf: json['conf'] as bool? ?? false,
+      missingItem: json['missingItem'] as String?,
+      severity: json['severity'] as String?,
+      zoneId: json['zoneId'] as int?,
+      imgImage: json['imgImage'] as String?,
+      message: json['message'] as String? ?? '',
+      workerId: json['workerId'] as String?,
+    );
+  }
+
+  /// Creates an [AlertModel] from JSON, using the endpoint [path] to infer
+  /// the alert type when the JSON `type` field is missing or unrecognized.
+  ///
+  /// This is critical for the new per-type endpoints where the backend may
+  /// not include a `type` field because the type is implicit in the URL.
+  factory AlertModel.fromJsonWithPath(Map<String, dynamic> json, String path) {
+    final rawType = json['type'] as String? ?? '';
+    var parsedType = _parseAlertType(rawType);
+
+    // Fallback: if JSON type is unknown, infer from the endpoint path
+    if (parsedType == AlertType.unknown) {
+      parsedType = _inferTypeFromPath(path);
+    }
+
+    return AlertModel(
+      alertId: json['alertId'] as String? ?? '',
+      type: parsedType,
+      rawType: rawType.isEmpty ? parsedType.name.toUpperCase() : rawType,
       name: json['name'] as String? ?? '',
       timestamp:
           DateTime.tryParse(json['timestamp'] as String? ?? '') ??

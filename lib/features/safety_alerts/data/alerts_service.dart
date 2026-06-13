@@ -113,18 +113,32 @@ class AlertsService {
     );
   }
 
-  /// GET /api/Alerts?limit={limit}&page={page}
+  // ─── Generic paginated fetch (Officer aggregator) ────────────────────────
+
+  /// Generic paginated fetch — works with any of the 6 officer alert
+  /// endpoints. Uses [Uri.http] query-parameter map to prevent duplicate
+  /// query keys (e.g. `&page=10&page=1`).
   ///
-  /// Returns alerts for the given page. The cubit uses this for both the
-  /// initial load (page 1) and subsequent pagination requests.
-  static Future<List<AlertModel>> fetchOfficerAlerts({
+  /// [path] must be a path constant from [ApiConstants], e.g.
+  /// `ApiConstants.ppeKnownAlertsPath`.
+  static Future<List<AlertModel>> fetchAlertsFromEndpoint({
     required String token,
+    required String path,
     int page = 1,
     int limit = 20,
   }) async {
-    final uri = Uri.parse(
-      '${ApiConstants.baseUrl}${ApiConstants.officerAlertsPath}'
-      '?limit=$limit&page=$page',
+    // Build the URI safely using queryParameters map to avoid
+    // duplicate or malformed query strings.
+    final base = Uri.parse(ApiConstants.baseUrl);
+    final uri = Uri(
+      scheme: base.scheme,
+      host: base.host,
+      port: base.port,
+      path: path,
+      queryParameters: {
+        'limit': limit.toString(),
+        'page': page.toString(),
+      },
     );
 
     final response = await http.get(
@@ -135,7 +149,8 @@ class AlertsService {
       },
     );
 
-    debugPrint('── fetchOfficerAlerts RESPONSE (page $page) ───────────────');
+    debugPrint('── fetchAlertsFromEndpoint RESPONSE ────────────────────────');
+    debugPrint('  Path   : $path (page $page)');
     debugPrint('  Status : ${response.statusCode}');
     debugPrint(
       '  Body   : ${response.body.substring(0, response.body.length.clamp(0, 200))}...',
@@ -147,29 +162,36 @@ class AlertsService {
       if (body.isEmpty || body == 'null') return [];
       final List<dynamic> data = jsonDecode(body) as List<dynamic>;
       return data
-          .map((e) => AlertModel.fromJson(e as Map<String, dynamic>))
+          .map((e) => AlertModel.fromJsonWithPath(e as Map<String, dynamic>, path))
           .toList();
     }
 
     throw Exception(
-      'Failed to load officer alerts (${response.statusCode}): ${response.body}',
+      'Failed to load alerts from $path (${response.statusCode}): ${response.body}',
     );
   }
 
-  // ─── Fetch unknown-worker alerts (officer confirm flow) ────────────────
+  // ─── Worker per-type fetch (userId in path) ──────────────────────────────
 
-  /// GET /api/Alerts/getAlertsToConfirm?limit={limit}&page={page}
+  /// Fetches alerts for a specific worker from a type-specific endpoint.
   ///
-  /// Returns only alerts where the worker is unknown (requires manual
-  /// assignment by the officer).
-  static Future<List<AlertModel>> fetchUnknownWorkerAlerts({
+  /// The worker endpoints embed the userId in the URL path:
+  ///   GET /api/ppe-alerts/user/{userId}
+  ///   GET /api/fall-alerts/user/{userId}
+  ///
+  /// Returns all alerts for that worker (no server-side pagination).
+  static Future<List<AlertModel>> fetchWorkerAlertsByType({
     required String token,
-    int page = 1,
-    int limit = 20,
+    required String basePath,
+    required String userId,
   }) async {
-    final uri = Uri.parse(
-      '${ApiConstants.baseUrl}${ApiConstants.unknownWorkerAlertsPath}'
-      '?limit=$limit&page=$page',
+    // Build the URI safely: basePath already ends with '/'
+    final base = Uri.parse(ApiConstants.baseUrl);
+    final uri = Uri(
+      scheme: base.scheme,
+      host: base.host,
+      port: base.port,
+      path: '$basePath$userId',
     );
 
     final response = await http.get(
@@ -180,24 +202,32 @@ class AlertsService {
       },
     );
 
-    debugPrint('── fetchUnknownWorkerAlerts RESPONSE (page $page) ─────────');
+    debugPrint('── fetchWorkerAlertsByType RESPONSE ─────────────────────────');
+    debugPrint('  Path   : $basePath$userId');
     debugPrint('  Status : ${response.statusCode}');
     debugPrint(
       '  Body   : ${response.body.substring(0, response.body.length.clamp(0, 200))}...',
     );
-    debugPrint('────────────────────────────────────────────────────────────');
+    debugPrint('─────────────────────────────────────────────────────────────');
 
     if (response.statusCode == 200) {
       final body = response.body.trim();
       if (body.isEmpty || body == 'null') return [];
       final List<dynamic> data = jsonDecode(body) as List<dynamic>;
       return data
-          .map((e) => AlertModel.fromJson(e as Map<String, dynamic>))
+          .map((e) => AlertModel.fromJsonWithPath(
+                e as Map<String, dynamic>,
+                basePath,
+              ))
           .toList();
     }
 
+    // 404 = no alerts for this worker/type → treat as empty
+    if (response.statusCode == 404) return [];
+
     throw Exception(
-      'Failed to load unknown worker alerts (${response.statusCode}): ${response.body}',
+      'Failed to load worker alerts from $basePath$userId '
+      '(${response.statusCode}): ${response.body}',
     );
   }
 
