@@ -50,8 +50,34 @@ class AlertsNotifier extends ChangeNotifier {
   /// IDs currently being confirmed (to show per-card loading state in UI).
   final Set<String> _confirmingIds = {};
 
-  /// Mocked safety score — replace with real API value when endpoint is ready.
-  final int safetyScore = 87;
+  /// Dynamic safety score (0–100) computed from the worker's violation history.
+  ///
+  /// Starts at 100 and applies a time-weighted penalty per violation:
+  ///   • Last 7 days  → −5 pts (recent violations weigh heavily)
+  ///   • 8–30 days    → −3 pts (moderate impact)
+  ///   • 31+ days     → −1 pt  (fading impact over time)
+  ///
+  /// Clamped to [0, 100].
+  int get safetyScore {
+    final allAlerts = [..._confirmedHistory, ..._activeAlerts];
+    if (allAlerts.isEmpty) return 100;
+
+    final now = DateTime.now();
+    double penalty = 0;
+
+    for (final alert in allAlerts) {
+      final daysAgo = now.difference(alert.timestamp).inDays;
+      if (daysAgo <= 7) {
+        penalty += 5; // Recent — high impact
+      } else if (daysAgo <= 30) {
+        penalty += 3; // Mid-range — moderate impact
+      } else {
+        penalty += 1; // Old — fading impact
+      }
+    }
+
+    return (100 - penalty).clamp(0, 100).toInt();
+  }
 
   /// WebSocket channel for real-time updates
   WebSocketChannel? _channel;

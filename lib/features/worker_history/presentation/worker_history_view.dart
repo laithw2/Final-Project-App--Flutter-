@@ -201,21 +201,36 @@ class WorkerHistoryView extends StatelessWidget {
     color: const Color(0xFFC0C7D0).withValues(alpha: 0.4),
   );
 
-  // ── Safety Score (mocked) ─────────────────────────────────────────────────
+  // ── Safety Score (computed from violation history) ──────────────────────
 
   Widget _buildSafetyScoreCard(int score) {
+    // Dynamic feedback based on score tier
+    final String feedbackText;
+    final List<Color> gradientColors;
+
+    if (score >= 80) {
+      feedbackText = 'ممتاز — استمر في الأداء الرائع';
+      gradientColors = const [Color(0xFF005EA4), Color(0xFF0077CE)];
+    } else if (score >= 60) {
+      feedbackText = 'جيد — حافظ على مستوى السلامة';
+      gradientColors = const [Color(0xFF7F5300), Color(0xFFA96B00)];
+    } else {
+      feedbackText = 'يحتاج تحسين — التزم بمعايير السلامة';
+      gradientColors = const [Color(0xFF93000A), Color(0xFFBA1A1A)];
+    }
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [Color(0xFF005EA4), Color(0xFF0077CE)],
+          colors: gradientColors,
         ),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF005EA4).withValues(alpha: 0.25),
+            color: gradientColors.first.withValues(alpha: 0.25),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -256,7 +271,7 @@ class WorkerHistoryView extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'ممتاز — استمر في الأداء الرائع',
+                  feedbackText,
                   style: GoogleFonts.notoKufiArabic(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,

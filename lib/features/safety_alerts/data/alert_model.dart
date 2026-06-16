@@ -115,14 +115,6 @@ class AlertModel {
     );
   }
 
-  // ── Mocked properties (getters backed by deterministic logic) ────────────
-
-  /// Mocked AI confidence score (0–100). Will be real API field in a future sprint.
-  int get confidenceScore => 87;
-
-  /// Mocked previous offenses count. Will be real API field in a future sprint.
-  int get previousOffenses => 2;
-
   // ── Arabic helpers ───────────────────────────────────────────────────────
 
   String get typeArabic => switch (type) {

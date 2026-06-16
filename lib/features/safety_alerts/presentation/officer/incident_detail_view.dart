@@ -252,9 +252,6 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                     _alertDetailsCard(),
                     const SizedBox(height: 12),
 
-                    // 4. Bento Stats Grid
-                    _bentoStatsGrid(),
-                    const SizedBox(height: 12),
 
                     // 5. Status card
                     _statusCard(),
@@ -489,90 +486,6 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
             const SizedBox(height: 10),
             _detailRow(Icons.location_on_outlined, 'المنطقة', 'المنطقة ${_alert.zoneId}'),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _bentoStatsGrid() {
-    return Row(
-      children: [
-        Expanded(
-          child: _bentoStatCell(
-            label: 'نسبة الثقة',
-            value: '${_alert.confidenceScore}%',
-            icon: Icons.psychology_outlined,
-            color: const Color(0xFF005EA4),
-            bgColor: const Color(0xFFD3E4FF),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _bentoStatCell(
-            label: 'المخالفات السابقة',
-            value: '${_alert.previousOffenses}',
-            icon: Icons.history_rounded,
-            color: _alert.previousOffenses > 0
-                ? const Color(0xFF93000A)
-                : const Color(0xFF004881),
-            bgColor: _alert.previousOffenses > 0
-                ? const Color(0xFFFFDAD6)
-                : const Color(0xFFD3E4FF),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _bentoStatCell({
-    required String label,
-    required String value,
-    required IconData icon,
-    required Color color,
-    required Color bgColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF191C1E).withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            style: GoogleFonts.manrope(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: GoogleFonts.cairo(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF717880),
-            ),
-          ),
         ],
       ),
     );

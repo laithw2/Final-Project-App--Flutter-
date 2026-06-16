@@ -139,7 +139,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
           // ── Section: Compliance Donut ─────────────────────────────────────────
           _sectionLabel(Icons.donut_large_rounded, 'نسبة الامتثال'),
           const SizedBox(height: 12),
-          _buildComplianceCard(),
+          _buildComplianceCard(state.stats),
           const SizedBox(height: 24),
 
           // ── Section: Key Insights ─────────────────────────────────────────────
@@ -336,8 +336,26 @@ class _AnalyticsViewState extends State<AnalyticsView> {
   }
 
   // ── Compliance Donut ─────────────────────────────────────────────────────────
-  Widget _buildComplianceCard() {
-    const compliancePercent = 0.95; // mocked 95% as agreed
+  Widget _buildComplianceCard(OfficerDashboardStats stats) {
+    final compliancePercent = stats.compliancePercent;
+
+    // Dynamic badge based on compliance level
+    final String badgeLabel;
+    final Color badgeBg;
+    final Color badgeText;
+    if (compliancePercent >= 0.90) {
+      badgeLabel = '✓ ممتاز';
+      badgeBg = _primarySurface;
+      badgeText = const Color(0xFF004881);
+    } else if (compliancePercent >= 0.70) {
+      badgeLabel = '⚠ جيد';
+      badgeBg = const Color(0xFFFFDDB3);
+      badgeText = const Color(0xFF7F5300);
+    } else {
+      badgeLabel = '✗ يحتاج تحسين';
+      badgeBg = const Color(0xFFFFDAD6);
+      badgeText = const Color(0xFFBA1A1A);
+    }
 
     return _bentoCard(
       child: Row(
@@ -354,7 +372,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               ),
               child: Center(
                 child: Text(
-                  '${(compliancePercent * 100).toInt()}%',
+                  stats.compliancePercentageString,
                   style: GoogleFonts.manrope(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -392,15 +410,15 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _primarySurface,
+                    color: badgeBg,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '✓ ممتاز',
+                    badgeLabel,
                     style: GoogleFonts.cairo(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF004881),
+                      color: badgeText,
                     ),
                   ),
                 ),

@@ -49,6 +49,23 @@ class OfficerDashboardStats {
   final List<StatDataPoint> weeklyStats;
   final List<StatDataPoint> monthlyStats;
 
+  // ── Computed compliance getters ──────────────────────────────────────────
+
+  /// Sum of all violation counts from the API.
+  int get totalAlerts => totalFalls + totalPPE + totalZone;
+
+  /// Heuristic compliance rate: start at 100%, deduct 2% per violation.
+  /// Clamped to [0.0, 1.0]. The penalty factor can be tuned later.
+  double get compliancePercent {
+    if (totalAlerts == 0) return 1.0;
+    final double penalty = totalAlerts * 0.02;
+    return (1.0 - penalty).clamp(0.0, 1.0);
+  }
+
+  /// Human-readable compliance string, e.g. "68%".
+  String get compliancePercentageString =>
+      '${(compliancePercent * 100).toStringAsFixed(0)}%';
+
   const OfficerDashboardStats({
     required this.totalFalls,
     required this.totalPPE,
