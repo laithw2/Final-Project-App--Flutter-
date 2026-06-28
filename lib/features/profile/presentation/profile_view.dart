@@ -5,6 +5,7 @@ import '../../../core/utils/secure_storage_service.dart';
 import '../../user_management/data/user_api_service.dart';
 import '../cubit/profile_cubit.dart';
 import '../data/profile_model.dart';
+import 'camera_management_view.dart';
 
 /// Shared profile view used across all 3 dashboards (Worker, Officer, Admin).
 ///
@@ -412,6 +413,22 @@ class _ProfileBody extends StatelessWidget {
           ),
           onTap: () => _showLanguageSheet(context),
         ),
+        // Camera management — officer only
+        if (profile.role == 1) ...[
+          const SizedBox(height: 12),
+          _buildWorkspaceTile(
+            icon: Icons.videocam_rounded,
+            iconBg: const Color(0xFFFFDAD6),
+            iconColor: const Color(0xFFBA1A1A),
+            title: 'إدارة الكاميرات',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const CameraManagementView(),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         _buildWorkspaceTile(
           icon: Icons.settings_outlined,

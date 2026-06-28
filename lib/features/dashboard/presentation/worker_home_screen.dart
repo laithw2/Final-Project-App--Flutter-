@@ -6,8 +6,7 @@ import '../../../core/services/in_app_notification_service.dart';
 import '../../safety_alerts/cubit/alerts_notifier.dart';
 import '../../safety_alerts/presentation/worker_alerts_view.dart';
 import '../../worker_history/presentation/worker_history_view.dart';
-import '../../zone_access/cubit/zone_access_notifier.dart';
-import '../../zone_access/presentation/worker_zone_access_view.dart';
+
 import '../../profile/presentation/profile_view.dart';
 import '../../../core/presentation/widgets/salamtak_header.dart';
 
@@ -23,7 +22,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
   int _selectedIndex = 0;
   bool _alertsLoaded = false;
   late final AlertsNotifier _notifier;
-  late final ZoneAccessNotifier _zoneNotifier;
+
   AppUser? _currentUser;
 
   late AnimationController _statusPulseController;
@@ -35,7 +34,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     WidgetsBinding.instance.addObserver(this);
 
     _notifier = AlertsNotifier();
-    _zoneNotifier = ZoneAccessNotifier();
+
 
     // Pulse animation for the status dot
     _statusPulseController = AnimationController(
@@ -101,7 +100,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     InAppNotificationService.instance.markAlertsScreenInactive();
     _statusPulseController.dispose();
     _notifier.dispose();
-    _zoneNotifier.dispose();
     super.dispose();
   }
 
@@ -120,7 +118,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
         appBar: SalamtakHeader(
           showProfileAvatar: true,
           profileInitials: initials,
-          onProfileTap: () => setState(() => _selectedIndex = 4),
+          onProfileTap: () => setState(() => _selectedIndex = 3),
           actions: [
             Stack(
               children: [
@@ -171,8 +169,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
       case 2:
         return WorkerHistoryView(notifier: _notifier);
       case 3:
-        return WorkerZoneAccessView(notifier: _zoneNotifier, token: token);
-      case 4:
         return ProfileView(token: token);
       default:
         return Center(
@@ -317,7 +313,9 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
 
           // Description
           Text(
-            'بروتوكولات السلامة الخاصة بك متوافقة حاليًا مع متطلبات الموقع.\nاستمر في العمل الرائع.',
+            _notifier.isCompliant
+                ? 'بروتوكولات السلامة الخاصة بك متوافقة حاليًا مع متطلبات الموقع.\nاستمر في العمل الرائع.'
+                : 'تم رصد مخالفة سلامة لم يتم تأكيدها بعد.\nيرجى مراجعة التنبيهات والالتزام بمعايير السلامة.',
             textAlign: TextAlign.center,
             style: GoogleFonts.cairo(
               fontSize: 13,
@@ -328,7 +326,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
           ),
           const SizedBox(height: 20),
 
-          // Checkmark icon with ring
+          // Status icon with ring
           SizedBox(
             width: 80,
             height: 80,
@@ -347,28 +345,35 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
                     ),
                   ),
                 ),
-                // Inner blue circle with checkmark
+                // Inner circle with status icon
                 Container(
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF005EA4),
+                    color: _notifier.isCompliant
+                        ? const Color(0xFF005EA4)
+                        : const Color(0xFFBA1A1A),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF005EA4).withValues(alpha: 0.3),
+                        color: (_notifier.isCompliant
+                                ? const Color(0xFF005EA4)
+                                : const Color(0xFFBA1A1A))
+                            .withValues(alpha: 0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.check_rounded,
+                  child: Icon(
+                    _notifier.isCompliant
+                        ? Icons.check_rounded
+                        : Icons.close_rounded,
                     color: Colors.white,
                     size: 26,
                   ),
                 ),
-                // Small shield badge (top-right)
+                // Small badge (top-right)
                 Positioned(
                   top: 4,
                   left: 4,
@@ -386,10 +391,14 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.verified_user_rounded,
+                    child: Icon(
+                      _notifier.isCompliant
+                          ? Icons.verified_user_rounded
+                          : Icons.warning_rounded,
                       size: 13,
-                      color: Color(0xFF7F5300),
+                      color: _notifier.isCompliant
+                          ? const Color(0xFF7F5300)
+                          : const Color(0xFFBA1A1A),
                     ),
                   ),
                 ),
@@ -541,7 +550,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '0',
+                      '${_notifier.alertsToday}',
                       style: GoogleFonts.manrope(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -567,7 +576,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'لا يوجد',
+                      _notifier.lastIncidentLabel,
                       style: GoogleFonts.notoKufiArabic(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -579,32 +588,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
               ),
             ],
           ),
-          const SizedBox(height: 16),
 
-          // Zone Status
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'حالة المنطقة',
-                style: GoogleFonts.cairo(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF717880),
-                  letterSpacing: 0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'آمنة',
-                style: GoogleFonts.notoKufiArabic(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF191C1E),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -676,33 +660,30 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
         ),
         const SizedBox(height: 14),
 
-        // Tip of the Day
-        _buildTipCard(
-          icon: Icons.lightbulb_outline_rounded,
-          iconColor: const Color(0xFF7F5300),
-          iconBg: const Color(0xFFFFDDB3),
-          tag: 'نصيحة اليوم',
-          tagColor: const Color(0xFF7F5300),
-          tagBg: const Color(0xFFFFF3E0),
-          title: 'نصيحة السلامة',
-          body:
-              'تأكد من أن سترتك العاكسة نظيفة ومرئية من مسافة 100 متر على الأقل في الإضاءة المنخفضة.',
-        ),
-        const SizedBox(height: 14),
-
-        // Zone Alert
+        // Wet Floor Alert
         _buildTipCard(
           icon: Icons.warning_amber_rounded,
           iconColor: const Color(0xFFBA1A1A),
           iconBg: const Color(0xFFFFDAD6),
-          tag: 'تنبيه المنطقة',
+          tag: 'تنبيه سلامة',
           tagColor: const Color(0xFFBA1A1A),
           tagBg: const Color(0xFFFFDAD6),
-          title: 'صيانة منطقة B4',
+          title: 'احذر أرضية زلقة',
+          body: 'أرضية مبللة — يرجى الحذر أثناء التنقل في مناطق العمل.',
+        ),
+        const SizedBox(height: 14),
+
+        // PPE Compliance Reminder
+        _buildTipCard(
+          icon: Icons.health_and_safety_outlined,
+          iconColor: const Color(0xFF005EA4),
+          iconBg: const Color(0xFFD3E4FF),
+          tag: 'تذكير',
+          tagColor: const Color(0xFF004881),
+          tagBg: const Color(0xFFD3E4FF),
+          title: 'التزام السلامة',
           body:
-              'صيانة مجدولة في المنطقة B4 من 14:00 إلى 16:00. يلزم ارتداء واقيات الأذن.',
-          hasAction: true,
-          actionLabel: 'عرض التفاصيل',
+              'يرجى الالتزام الكامل بمعايير السلامة المهنية وارتداء الملابس والمعدات الواقية المخصصة.',
         ),
       ],
     );
@@ -847,16 +828,10 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
                 index: 2,
               ),
               _buildNavItem(
-                icon: Icons.location_on_outlined,
-                activeIcon: Icons.location_on_rounded,
-                label: 'المناطق',
-                index: 3,
-              ),
-              _buildNavItem(
                 icon: Icons.person_outline_rounded,
                 activeIcon: Icons.person_rounded,
                 label: 'الملف',
-                index: 4,
+                index: 3,
               ),
             ],
           ),

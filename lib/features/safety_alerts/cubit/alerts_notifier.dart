@@ -120,10 +120,34 @@ class AlertsNotifier extends ChangeNotifier {
     return diff.inHours.abs();
   }
 
-  /// True when the worker is currently compliant:
-  ///   • No last alert at all, OR
-  ///   • The last alert is already confirmed.
-  bool get isCompliant => _lastAlert == null || _lastAlert!.conf;
+  /// True when the worker has no unconfirmed violations.
+  ///
+  /// Uses the [_activeAlerts] list (populated by [loadAlerts]) rather than
+  /// [_lastAlert] because the last-alert endpoint returns the most recent
+  /// alert *ever* — which may be old or from a different data source.
+  bool get isCompliant => _activeAlerts.isEmpty;
+
+  /// Count of alerts (active + confirmed) whose timestamp is today.
+  int get alertsToday {
+    final now = DateTime.now();
+    return [..._activeAlerts, ..._confirmedHistory]
+        .where((a) =>
+            a.timestamp.year == now.year &&
+            a.timestamp.month == now.month &&
+            a.timestamp.day == now.day)
+        .length;
+  }
+
+  /// Human-readable relative time since the last incident.
+  /// Returns 'لا يوجد' if there has never been an alert.
+  String get lastIncidentLabel {
+    if (_lastAlert == null) return 'لا يوجد';
+    final diff = DateTime.now().difference(_lastAlert!.timestamp);
+    if (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} دقيقة';
+    if (diff.inHours < 24) return 'منذ ${diff.inHours} ساعة';
+    if (diff.inDays < 30) return 'منذ ${diff.inDays} يوم';
+    return 'منذ ${(diff.inDays / 30).floor()} شهر';
+  }
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
