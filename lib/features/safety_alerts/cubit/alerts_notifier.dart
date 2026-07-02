@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -33,11 +34,11 @@ class AlertsNotifier extends ChangeNotifier {
 
   // ── State fields ─────────────────────────────────────────────────────────
 
-  AlertsStatus _status        = AlertsStatus.initial;
-  String?       _errorMessage;
+  AlertsStatus _status = AlertsStatus.initial;
+  String? _errorMessage;
 
   /// Unconfirmed alerts (conf == false) shown on the Alerts tab.
-  final List<AlertModel> _activeAlerts    = [];
+  final List<AlertModel> _activeAlerts = [];
 
   /// Confirmed alerts (conf == true) shown on the History tab.
   final List<AlertModel> _confirmedHistory = [];
@@ -51,34 +52,24 @@ class AlertsNotifier extends ChangeNotifier {
   /// IDs currently being confirmed (to show per-card loading state in UI).
   final Set<String> _confirmingIds = {};
 
-  /// Dynamic safety score (0–100) computed from the worker's violation history.
-  ///
-  /// Starts at 100 and applies a time-weighted penalty per violation:
-  ///   • Last 7 days  → −5 pts (recent violations weigh heavily)
-  ///   • 8–30 days    → −3 pts (moderate impact)
-  ///   • 31+ days     → −1 pt  (fading impact over time)
-  ///
-  /// Clamped to [0, 100].
-  int get safetyScore {
-    final allAlerts = [..._confirmedHistory, ..._activeAlerts];
-    if (allAlerts.isEmpty) return 100;
+  // ── Memoized derived state ──────────────────────────────────────────────
+  // Recomputed only when the alert lists / filter change (see
+  // [_recomputeDerived]) instead of on every getter read. Perf Plan 2.3.
+  int _safetyScore = 100;
+  int _alertsToday = 0;
+  List<AlertModel> _filteredHistory = const [];
 
-    final now = DateTime.now();
-    double penalty = 0;
-
-    for (final alert in allAlerts) {
-      final daysAgo = now.difference(alert.timestamp).inDays;
-      if (daysAgo <= 7) {
-        penalty += 5; // Recent — high impact
-      } else if (daysAgo <= 30) {
-        penalty += 3; // Mid-range — moderate impact
-      } else {
-        penalty += 1; // Old — fading impact
-      }
-    }
-
-    return (100 - penalty).clamp(0, 100).toInt();
-  }
+  // Non-copying unmodifiable views over the mutable lists, allocated once so
+  // reads inside build() don't copy the whole collection each call. Perf 2.4.
+  late final List<AlertModel> _activeAlertsView = UnmodifiableListView(
+    _activeAlerts,
+  );
+  late final List<AlertModel> _confirmedHistoryView = UnmodifiableListView(
+    _confirmedHistory,
+  );
+  late final Set<String> _confirmingIdsView = UnmodifiableSetView(
+    _confirmingIds,
+  );
 
   /// WebSocket channel for real-time updates
   WebSocketChannel? _channel;
@@ -89,29 +80,20 @@ class AlertsNotifier extends ChangeNotifier {
 
   // ── Read-only getters ─────────────────────────────────────────────────────
 
-  AlertsStatus         get status          => _status;
-  String?              get errorMessage     => _errorMessage;
-  List<AlertModel>     get activeAlerts     => List.unmodifiable(_activeAlerts);
-  List<AlertModel>     get confirmedHistory => List.unmodifiable(_confirmedHistory);
-  AlertModel?          get lastAlert        => _lastAlert;
-  AlertHistoryFilter   get historyFilter    => _historyFilter;
-  Set<String>          get confirmingIds    => Set.unmodifiable(_confirmingIds);
+  AlertsStatus get status => _status;
+  String? get errorMessage => _errorMessage;
+  List<AlertModel> get activeAlerts => _activeAlertsView;
+  List<AlertModel> get confirmedHistory => _confirmedHistoryView;
+  AlertModel? get lastAlert => _lastAlert;
+  AlertHistoryFilter get historyFilter => _historyFilter;
+  Set<String> get confirmingIds => _confirmingIdsView;
 
-  /// Filtered history list based on [_historyFilter].
-  List<AlertModel> get filteredHistory {
-    if (_historyFilter == AlertHistoryFilter.all) {
-      return List.unmodifiable(_confirmedHistory);
-    }
-    final targetType = switch (_historyFilter) {
-      AlertHistoryFilter.ppe  => AlertType.ppe,
-      AlertHistoryFilter.zone => AlertType.zone,
-      AlertHistoryFilter.fall => AlertType.fall,
-      AlertHistoryFilter.all  => AlertType.unknown, // never reached
-    };
-    return _confirmedHistory
-        .where((a) => a.type == targetType)
-        .toList(growable: false);
-  }
+  /// Dynamic safety score (0–100), time-weighted by violation recency.
+  /// Cached — recomputed in [_recomputeDerived] when the lists change.
+  int get safetyScore => _safetyScore;
+
+  /// Filtered history list based on [_historyFilter]. Cached.
+  List<AlertModel> get filteredHistory => _filteredHistory;
 
   /// Safety hours = time elapsed since the last alert's timestamp.
   /// Returns 0 if there is no last alert.
@@ -128,16 +110,8 @@ class AlertsNotifier extends ChangeNotifier {
   /// alert *ever* — which may be old or from a different data source.
   bool get isCompliant => _activeAlerts.isEmpty;
 
-  /// Count of alerts (active + confirmed) whose timestamp is today.
-  int get alertsToday {
-    final now = DateTime.now();
-    return [..._activeAlerts, ..._confirmedHistory]
-        .where((a) =>
-            a.timestamp.year == now.year &&
-            a.timestamp.month == now.month &&
-            a.timestamp.day == now.day)
-        .length;
-  }
+  /// Count of alerts (active + confirmed) whose timestamp is today. Cached.
+  int get alertsToday => _alertsToday;
 
   /// Human-readable relative time since the last incident.
   /// Returns 'لا يوجد' if there has never been an alert.
@@ -194,6 +168,7 @@ class AlertsNotifier extends ChangeNotifier {
       debugPrint('AlertsNotifier.loadAlerts error: $e');
     }
 
+    _recomputeDerived();
     notifyListeners();
   }
 
@@ -229,6 +204,7 @@ class AlertsNotifier extends ChangeNotifier {
       }
 
       _confirmingIds.remove(alertId);
+      _recomputeDerived();
       notifyListeners();
       return true;
     } catch (e) {
@@ -248,10 +224,10 @@ class AlertsNotifier extends ChangeNotifier {
       _activeAlerts.insert(0, alert);
     }
     // Also update lastAlert if this is newer
-    if (_lastAlert == null ||
-        alert.timestamp.isAfter(_lastAlert!.timestamp)) {
+    if (_lastAlert == null || alert.timestamp.isAfter(_lastAlert!.timestamp)) {
       _lastAlert = alert;
     }
+    _recomputeDerived();
     notifyListeners();
 
     // Show in-app notification banner
@@ -273,6 +249,7 @@ class AlertsNotifier extends ChangeNotifier {
   void setHistoryFilter(AlertHistoryFilter filter) {
     if (_historyFilter == filter) return;
     _historyFilter = filter;
+    _filteredHistory = _computeFilteredHistory();
     notifyListeners();
   }
 
@@ -285,9 +262,65 @@ class AlertsNotifier extends ChangeNotifier {
     _lastAlert = null;
     _historyFilter = AlertHistoryFilter.all;
     _confirmingIds.clear();
+    _recomputeDerived();
     _channel?.sink.close();
     _channel = null;
     notifyListeners();
+  }
+
+  // ── Derived-state recomputation ────────────────────────────────────────────
+
+  /// Recomputes memoized derived state ([safetyScore], [alertsToday],
+  /// [filteredHistory]) from the current lists. Call after any mutation to the
+  /// alert lists or [_historyFilter], before [notifyListeners]. Perf Plan 2.3.
+  void _recomputeDerived() {
+    final all = [..._confirmedHistory, ..._activeAlerts];
+    final now = DateTime.now();
+
+    // Safety score — time-weighted penalty per violation, clamped to [0, 100].
+    if (all.isEmpty) {
+      _safetyScore = 100;
+    } else {
+      double penalty = 0;
+      for (final alert in all) {
+        final daysAgo = now.difference(alert.timestamp).inDays;
+        if (daysAgo <= 7) {
+          penalty += 5; // Recent — high impact
+        } else if (daysAgo <= 30) {
+          penalty += 3; // Mid-range — moderate impact
+        } else {
+          penalty += 1; // Old — fading impact
+        }
+      }
+      _safetyScore = (100 - penalty).clamp(0, 100).toInt();
+    }
+
+    // Count of alerts (active + confirmed) whose timestamp is today.
+    _alertsToday = all
+        .where(
+          (a) =>
+              a.timestamp.year == now.year &&
+              a.timestamp.month == now.month &&
+              a.timestamp.day == now.day,
+        )
+        .length;
+
+    _filteredHistory = _computeFilteredHistory();
+  }
+
+  List<AlertModel> _computeFilteredHistory() {
+    if (_historyFilter == AlertHistoryFilter.all) {
+      return UnmodifiableListView(_confirmedHistory);
+    }
+    final targetType = switch (_historyFilter) {
+      AlertHistoryFilter.ppe => AlertType.ppe,
+      AlertHistoryFilter.zone => AlertType.zone,
+      AlertHistoryFilter.fall => AlertType.fall,
+      AlertHistoryFilter.all => AlertType.unknown, // never reached
+    };
+    return List.unmodifiable(
+      _confirmedHistory.where((a) => a.type == targetType),
+    );
   }
 
   /// Connects to the WebSocket for real-time updates.
@@ -339,4 +372,3 @@ class AlertsNotifier extends ChangeNotifier {
     super.dispose();
   }
 }
-

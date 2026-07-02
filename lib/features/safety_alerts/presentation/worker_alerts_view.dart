@@ -40,39 +40,55 @@ class WorkerAlertsView extends StatelessWidget {
 
     final alerts = notifier.activeAlerts;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header ──────────────────────────────────────────────────────
-          _buildHeader(alerts.length),
-          const SizedBox(height: 28),
+    // Lazy list: alert cards are built on demand via SliverChildBuilderDelegate
+    // instead of eagerly with `...alerts.map(...)` in a SingleChildScrollView.
+    // Header, empty state, and footer ride along as separate slivers. Perf 2.5.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          sliver: SliverToBoxAdapter(child: _buildHeader(alerts.length)),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 28)),
 
-          // ── Empty state ─────────────────────────────────────────────────
-          if (alerts.isEmpty) ...[
-            _buildEmptyState(),
-          ] else ...[
-            // ── Alert cards ─────────────────────────────────────────────
-            ...alerts.map((a) => _buildAlertCard(context, a)),
-          ],
-
-          const SizedBox(height: 16),
-
-          // ── Footer ──────────────────────────────────────────────────────
-          Center(
-            child: Text(
-              'محطة الامتثال الصناعي — الإصدار 4.02',
-              style: GoogleFonts.cairo(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFFB0B7C0),
-                letterSpacing: 1.0,
+        // ── Empty state ─────────────────────────────────────────────────────
+        if (alerts.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _buildEmptyState(),
+            ),
+          )
+        else
+          // ── Alert cards (lazy) ────────────────────────────────────────────
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildAlertCard(context, alerts[index]),
+                childCount: alerts.length,
               ),
             ),
           ),
-        ],
-      ),
+
+        // ── Footer ──────────────────────────────────────────────────────────
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Center(
+              child: Text(
+                'محطة الامتثال الصناعي — الإصدار 4.02',
+                style: GoogleFonts.cairo(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFB0B7C0),
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

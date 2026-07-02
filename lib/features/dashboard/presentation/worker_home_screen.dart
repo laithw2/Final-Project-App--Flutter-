@@ -35,7 +35,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
 
     _notifier = AlertsNotifier();
 
-
     // Pulse animation for the status dot
     _statusPulseController = AnimationController(
       vsync: this,
@@ -152,7 +151,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     );
   }
 
-
   // ════════════════════════════════════════
   //  BODY STATE
   // ════════════════════════════════════════
@@ -160,10 +158,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
     final token = _currentUser?.token ?? '';
     switch (_selectedIndex) {
       case 0:
-        return AnimatedBuilder(
-          animation: _notifier,
-          builder: (_, _) => _buildHomeView(),
-        );
+        return _buildHomeView();
       case 1:
         return WorkerAlertsView(notifier: _notifier, token: token);
       case 2:
@@ -191,11 +186,21 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 20),
-          _buildStatusCard(),
+          // Only the status and safe-hours cards read notifier state, so scope
+          // the listener to each instead of rebuilding the whole page (incl. the
+          // static awareness section) on every notifier tick. Perf Plan 2.2.
+          ListenableBuilder(
+            listenable: _notifier,
+            builder: (_, _) => _buildStatusCard(),
+          ),
           const SizedBox(height: 20),
-          _buildSafeHoursCard(),
+          ListenableBuilder(
+            listenable: _notifier,
+            builder: (_, _) => _buildSafeHoursCard(),
+          ),
           const SizedBox(height: 20),
-          _buildSafetyAwarenessSection(),
+          // Fully static content → const widget, skipped when the page rebuilds.
+          const _SafetyAwarenessSection(),
         ],
       ),
     );
@@ -356,10 +361,11 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
                         : const Color(0xFFBA1A1A),
                     boxShadow: [
                       BoxShadow(
-                        color: (_notifier.isCompliant
-                                ? const Color(0xFF005EA4)
-                                : const Color(0xFFBA1A1A))
-                            .withValues(alpha: 0.3),
+                        color:
+                            (_notifier.isCompliant
+                                    ? const Color(0xFF005EA4)
+                                    : const Color(0xFFBA1A1A))
+                                .withValues(alpha: 0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -588,7 +594,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
               ),
             ],
           ),
-
         ],
       ),
     );
@@ -603,188 +608,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
       result.write(str[i]);
     }
     return result.toString();
-  }
-
-  // ════════════════════════════════════════
-  //  SAFETY AWARENESS SECTION
-  // ════════════════════════════════════════
-  Widget _buildSafetyAwarenessSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Section header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD3E4FF),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.health_and_safety_outlined,
-                    size: 18,
-                    color: Color(0xFF005EA4),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'الوعي بالسلامة',
-                  style: GoogleFonts.notoKufiArabic(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF191C1E),
-                  ),
-                ),
-              ],
-            ),
-            TextButton(
-              onPressed: () {},
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF005EA4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              ),
-              child: Text(
-                'عرض الدليل',
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF005EA4),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Wet Floor Alert
-        _buildTipCard(
-          icon: Icons.warning_amber_rounded,
-          iconColor: const Color(0xFFBA1A1A),
-          iconBg: const Color(0xFFFFDAD6),
-          tag: 'تنبيه سلامة',
-          tagColor: const Color(0xFFBA1A1A),
-          tagBg: const Color(0xFFFFDAD6),
-          title: 'احذر أرضية زلقة',
-          body: 'أرضية مبللة — يرجى الحذر أثناء التنقل في مناطق العمل.',
-        ),
-        const SizedBox(height: 14),
-
-        // PPE Compliance Reminder
-        _buildTipCard(
-          icon: Icons.health_and_safety_outlined,
-          iconColor: const Color(0xFF005EA4),
-          iconBg: const Color(0xFFD3E4FF),
-          tag: 'تذكير',
-          tagColor: const Color(0xFF004881),
-          tagBg: const Color(0xFFD3E4FF),
-          title: 'التزام السلامة',
-          body:
-              'يرجى الالتزام الكامل بمعايير السلامة المهنية وارتداء الملابس والمعدات الواقية المخصصة.',
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTipCard({
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
-    required String tag,
-    required Color tagColor,
-    required Color tagBg,
-    required String title,
-    required String body,
-    bool hasAction = false,
-    String actionLabel = '',
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF191C1E).withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: iconColor),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: tagBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  tag,
-                  style: GoogleFonts.cairo(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: tagColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: GoogleFonts.notoKufiArabic(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF191C1E),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            style: GoogleFonts.cairo(
-              fontSize: 13,
-              fontWeight: FontWeight.w400,
-              color: const Color(0xFF48626E),
-              height: 1.6,
-            ),
-          ),
-          if (hasAction) ...[
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () {},
-              child: Text(
-                actionLabel,
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF005EA4),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 
   // ════════════════════════════════════════
@@ -890,6 +713,193 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SAFETY AWARENESS SECTION — static content, extracted to a const widget so
+//  it is skipped on rebuild rather than re-run each time. Perf Plan 2.1.
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _SafetyAwarenessSection extends StatelessWidget {
+  const _SafetyAwarenessSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Section header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD3E4FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.health_and_safety_outlined,
+                    size: 18,
+                    color: Color(0xFF005EA4),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'الوعي بالسلامة',
+                  style: GoogleFonts.notoKufiArabic(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF191C1E),
+                  ),
+                ),
+              ],
+            ),
+            TextButton(
+              onPressed: () {},
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF005EA4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+              child: Text(
+                'عرض الدليل',
+                style: GoogleFonts.cairo(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF005EA4),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // Wet Floor Alert
+        const _TipCard(
+          icon: Icons.warning_amber_rounded,
+          iconColor: Color(0xFFBA1A1A),
+          iconBg: Color(0xFFFFDAD6),
+          tag: 'تنبيه سلامة',
+          tagColor: Color(0xFFBA1A1A),
+          tagBg: Color(0xFFFFDAD6),
+          title: 'احذر أرضية زلقة',
+          body: 'أرضية مبللة — يرجى الحذر أثناء التنقل في مناطق العمل.',
+        ),
+        const SizedBox(height: 14),
+
+        // PPE Compliance Reminder
+        const _TipCard(
+          icon: Icons.health_and_safety_outlined,
+          iconColor: Color(0xFF005EA4),
+          iconBg: Color(0xFFD3E4FF),
+          tag: 'تذكير',
+          tagColor: Color(0xFF004881),
+          tagBg: Color(0xFFD3E4FF),
+          title: 'التزام السلامة',
+          body:
+              'يرجى الالتزام الكامل بمعايير السلامة المهنية وارتداء الملابس والمعدات الواقية المخصصة.',
+        ),
+      ],
+    );
+  }
+}
+
+class _TipCard extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final String tag;
+  final Color tagColor;
+  final Color tagBg;
+  final String title;
+  final String body;
+
+  const _TipCard({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.tag,
+    required this.tagColor,
+    required this.tagBg,
+    required this.title,
+    required this.body,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF191C1E).withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: tagBg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  tag,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: tagColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: GoogleFonts.notoKufiArabic(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF191C1E),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            style: GoogleFonts.cairo(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: const Color(0xFF48626E),
+              height: 1.6,
+            ),
+          ),
+        ],
       ),
     );
   }
