@@ -616,8 +616,8 @@ class _AnalyticsViewState extends State<AnalyticsView> {
           show: true,
           drawVerticalLine: false,
           horizontalInterval: (topY / 4).clamp(1, double.infinity),
-          getDrawingHorizontalLine: (value) => FlLine(
-            color: const Color(0xFFECEEF0),
+          getDrawingHorizontalLine: (value) => const FlLine(
+            color: Color(0xFFECEEF0),
             strokeWidth: 1,
           ),
         ),
@@ -852,7 +852,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
             children: [
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppColors.primarySurface,
                   shape: BoxShape.circle,
                 ),
@@ -1647,8 +1647,8 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD3E4FF),
+              decoration: const BoxDecoration(
+                color: Color(0xFFD3E4FF),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.folder_open_rounded,

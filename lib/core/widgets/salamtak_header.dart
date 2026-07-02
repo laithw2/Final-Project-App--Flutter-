@@ -168,10 +168,7 @@ class SalamtakHeader extends StatelessWidget implements PreferredSizeWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: AppColors.primarySurface,
-                  border: Border.all(
-                    color: AppColors.surface,
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: AppColors.surface, width: 1.5),
                   image: hasImage
                       ? DecorationImage(
                           image: MemoryImage(profileImageBytes!),
@@ -206,14 +203,14 @@ class SalamtakHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget _buildLensWatermark() {
     return Positioned.fill(
       child: Center(
-        child: Opacity(
-          opacity: 0.03,
-          child: Image.asset(
-            'images/lens.png',
-            height: 100,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.low,
-          ),
+        // Opacity applied via the image's own paint (GPU) rather than the
+        // Opacity widget, which would allocate an offscreen layer. Perf Plan 1.3.
+        child: Image.asset(
+          'images/lens.png',
+          height: 100,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.low,
+          opacity: const AlwaysStoppedAnimation(0.03),
         ),
       ),
     );

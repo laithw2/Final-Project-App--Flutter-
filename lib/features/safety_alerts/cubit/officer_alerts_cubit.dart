@@ -403,7 +403,7 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
       debugPrint('OfficerAlertsCubit.assignWorker error: $e');
       // Restore the previous loaded state so the list is still usable
       emit(previous);
-      emit(OfficerAlertsError('فشل تعيين العامل. حاول مجدداً.'));
+      emit(const OfficerAlertsError('فشل تعيين العامل. حاول مجدداً.'));
       // Recover back to loaded after emitting error so BlocBuilder sees it
       emit(previous);
     }

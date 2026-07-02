@@ -78,7 +78,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
       _cubitInitialised = true;
       _currentUser = ModalRoute.of(context)?.settings.arguments as AppUser?;
 
-      final token  = _currentUser?.token  ?? '';
+      final token = _currentUser?.token ?? '';
       final userId = _currentUser?.userId ?? '';
 
       // Load alerts and connect WebSocket ONCE at dashboard level
@@ -94,11 +94,13 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
       };
 
       // Load dashboard stats for home summary cards
-      AnalyticsService.fetchDashboardStats(token: token).then((stats) {
-        if (mounted) setState(() => _dashboardStats = stats);
-      }).catchError((e) {
-        debugPrint('Officer dashboard stats fetch error: $e');
-      });
+      AnalyticsService.fetchDashboardStats(token: token)
+          .then((stats) {
+            if (mounted) setState(() => _dashboardStats = stats);
+          })
+          .catchError((e) {
+            debugPrint('Officer dashboard stats fetch error: $e');
+          });
     }
   }
 
@@ -182,12 +184,11 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
     );
   }
 
-
   // ════════════════════════════════════════
   //  BODY ROUTING
   // ════════════════════════════════════════
   Widget _buildBody() {
-    final token  = _currentUser?.token  ?? '';
+    final token = _currentUser?.token ?? '';
     final userId = _currentUser?.userId ?? '';
 
     switch (_selectedIndex) {
@@ -203,10 +204,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
         // Officer Alerts — uses the dashboard-owned cubit (WebSocket persists)
         return BlocProvider.value(
           value: _alertsCubit,
-          child: OfficerAlertsView(
-            token: token,
-            cubit: _alertsCubit,
-          ),
+          child: OfficerAlertsView(token: token, cubit: _alertsCubit),
         );
       case 2:
         // Officer Analytics — dual-source dashboard
@@ -321,56 +319,56 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen>
               Positioned(
                 top: 16,
                 left: 16,
-                child: AnimatedBuilder(
-                  animation: _pulseAnimation,
-                  builder: (context, child) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF191C1E)
-                            .withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF191C1E).withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Only the dot depends on the pulse animation, so scope
+                      // the AnimatedBuilder to it — the pill and label are then
+                      // built once instead of on every tick. Perf Plan 1.2.
+                      AnimatedBuilder(
+                        animation: _pulseAnimation,
+                        builder: (context, child) {
+                          return Container(
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFBA1A1A)
-                                  .withValues(
-                                      alpha: _pulseAnimation.value),
+                              color: const Color(
+                                0xFFBA1A1A,
+                              ).withValues(alpha: _pulseAnimation.value),
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFBA1A1A)
-                                      .withValues(
-                                          alpha:
-                                              _pulseAnimation.value *
-                                                  0.6),
+                                  color: const Color(0xFFBA1A1A).withValues(
+                                    alpha: _pulseAnimation.value * 0.6,
+                                  ),
                                   blurRadius: 6,
                                   spreadRadius: 1,
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'مباشر',
-                            style: GoogleFonts.notoKufiArabic(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    );
-                  },
+                      const SizedBox(width: 6),
+                      Text(
+                        'مباشر',
+                        style: GoogleFonts.notoKufiArabic(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

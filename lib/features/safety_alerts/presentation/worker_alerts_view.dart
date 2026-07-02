@@ -275,12 +275,12 @@ class WorkerAlertsView extends StatelessWidget {
                         ? null
                         : () => _onConfirm(context, alert.alertId),
                     child: isConfirming
-                        ? SizedBox(
+                        ? const SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: const Color(0xFF005EA4),
+                              color: Color(0xFF005EA4),
                             ),
                           )
                         : Text(

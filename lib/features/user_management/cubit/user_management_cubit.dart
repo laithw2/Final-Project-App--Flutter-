@@ -1,4 +1,4 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/user_management_service.dart';
 
@@ -298,7 +298,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
       // Password updates don't change the visible user list — restore loaded
       final loaded = previous is UserManagementLoaded
           ? previous
-          : UserManagementLoaded(users: const []);
+          : const UserManagementLoaded(users: []);
 
       emit(UserManagementOperationSuccess(
         message: 'تم تحديث كلمة المرور بنجاح',
