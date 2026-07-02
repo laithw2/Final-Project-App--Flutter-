@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/models/user_model.dart';
-import '../../user_management/data/user_api_service.dart';
-import '../../user_management/presentation/admin_add_user_screen.dart';
+import '../../user_management/data/user_management_service.dart';
+import '../../user_management/presentation/user_management_screen.dart';
 import '../../profile/presentation/profile_view.dart';
-import '../../../core/presentation/widgets/salamtak_header.dart';
+import '../../../core/widgets/salamtak_header.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -42,7 +42,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
     try {
       final token = _currentUser?.token ?? '';
-      final users = await UserApiService.fetchUsers(token: token);
+      final users = await UserManagementService.fetchUsers(token: token);
       if (!mounted) return;
       setState(() {
         _users = users;
@@ -94,7 +94,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => AdminAddUserScreen(
+                      builder: (_) => UserManagementScreen(
                         token: _currentUser?.token ?? '',
                       ),
                     ),
@@ -717,7 +717,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                               : () async {
                                   setSheetState(() => isUpdating = true);
                                   try {
-                                    await UserApiService.updateUserRole(
+                                    await UserManagementService.updateUserRole(
                                       token: _currentUser?.token ?? '',
                                       username: user.username,
                                       newRole: selectedLevel,
@@ -1058,7 +1058,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                           errorMessage = null;
                                         });
                                         try {
-                                          await UserApiService.updatePassword(
+                                          await UserManagementService.updatePassword(
                                             token: _currentUser?.token ?? '',
                                             username: user.username,
                                             newPassword:
@@ -1275,7 +1275,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 : () async {
                                     setDialogState(() => isDeleting = true);
                                     try {
-                                      await UserApiService.deleteUser(
+                                      await UserManagementService.deleteUser(
                                         token: _currentUser?.token ?? '',
                                         username: user.username,
                                       );

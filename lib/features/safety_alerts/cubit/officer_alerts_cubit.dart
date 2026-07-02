@@ -7,6 +7,7 @@ import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
 import '../data/alerts_repository.dart';
 import '../data/alerts_service.dart';
+import 'alert_notification_args.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Pagination constant
@@ -300,8 +301,16 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
     if (current is! OfficerAlertsLoaded) return;
 
     // Always show in-app notification banner regardless of active filter
+    final notifArgs = AlertNotificationArgs.fromAlert(alert);
     InAppNotificationService.instance.show(
-      alert: alert,
+      title: notifArgs.title,
+      body: notifArgs.body,
+      workerName: notifArgs.workerName,
+      formattedTime: notifArgs.formattedTime,
+      accentColor: notifArgs.accentColor,
+      icon: notifArgs.icon,
+      gradientStart: notifArgs.gradientStart,
+      gradientEnd: notifArgs.gradientEnd,
       onTap: onNotificationTap,
     );
 

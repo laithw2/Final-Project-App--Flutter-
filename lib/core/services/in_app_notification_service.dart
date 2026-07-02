@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../features/safety_alerts/data/alert_model.dart';
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  InAppNotificationService — Global singleton overlay-based notification
@@ -39,12 +39,23 @@ class InAppNotificationService {
   /// Call when user navigates AWAY from the alerts tab/screen.
   void markAlertsScreenInactive() => _isOnAlertsScreen = false;
 
-  /// Shows an in-app notification banner for the given alert.
+  /// Shows an in-app notification banner.
   ///
-  /// [onTap] is called when the user taps the banner (e.g., navigate to alerts).
+  /// All visual properties are passed as primitives — this service has no
+  /// knowledge of domain types. The caller (in safety_alerts) builds the
+  /// args via [AlertNotificationArgs.fromAlert] and forwards them here.
+  ///
+  /// [onTap] is called when the user taps the banner.
   /// If the user is already on the alerts screen, the banner is suppressed.
   void show({
-    required AlertModel alert,
+    required String title,
+    required String body,
+    required String? workerName,
+    required String formattedTime,
+    required Color accentColor,
+    required IconData icon,
+    required Color gradientStart,
+    required Color gradientEnd,
     VoidCallback? onTap,
   }) {
     // Suppress if user is already viewing alerts
@@ -69,7 +80,14 @@ class InAppNotificationService {
     // Create and insert the overlay entry
     _currentEntry = OverlayEntry(
       builder: (context) => _InAppNotificationBanner(
-        alert: alert,
+        title: title,
+        body: body,
+        workerName: workerName,
+        formattedTime: formattedTime,
+        accentColor: accentColor,
+        icon: icon,
+        gradientStart: gradientStart,
+        gradientEnd: gradientEnd,
         onTap: () {
           _dismiss();
           onTap?.call();
@@ -108,12 +126,26 @@ class InAppNotificationService {
 
 class _InAppNotificationBanner extends StatefulWidget {
   const _InAppNotificationBanner({
-    required this.alert,
+    required this.title,
+    required this.body,
+    this.workerName,
+    required this.formattedTime,
+    required this.accentColor,
+    required this.icon,
+    required this.gradientStart,
+    required this.gradientEnd,
     required this.onTap,
     required this.onDismiss,
   });
 
-  final AlertModel alert;
+  final String title;
+  final String body;
+  final String? workerName;
+  final String formattedTime;
+  final Color accentColor;
+  final IconData icon;
+  final Color gradientStart;
+  final Color gradientEnd;
   final VoidCallback onTap;
   final VoidCallback onDismiss;
 
@@ -204,8 +236,6 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
   }
 
   Widget _buildCard() {
-    final alert = widget.alert;
-
     return Container(
       decoration: BoxDecoration(
         // Glassmorphism-inspired card
@@ -213,18 +243,18 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            _cardGradientStart(alert.type),
-            _cardGradientEnd(alert.type),
+            widget.gradientStart,
+            widget.gradientEnd,
           ],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: alert.typeColor.withValues(alpha: 0.2),
+          color: widget.accentColor.withValues(alpha: 0.2),
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: alert.typeColor.withValues(alpha: 0.15),
+            color: widget.accentColor.withValues(alpha: 0.15),
             blurRadius: 24,
             offset: const Offset(0, 8),
             spreadRadius: 0,
@@ -245,7 +275,7 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
             child: Row(
               children: [
                 // ── Icon container ────────────────────────────────────────
-                _buildIconBadge(alert),
+                _buildIconBadge(),
                 const SizedBox(width: 12),
 
                 // ── Text content ─────────────────────────────────────────
@@ -260,7 +290,7 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
                         children: [
                           Flexible(
                             child: Text(
-                              'تنبيه ${alert.typeArabic}',
+                              widget.title,
                               style: GoogleFonts.notoKufiArabic(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
@@ -273,7 +303,7 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            alert.formattedTime,
+                            widget.formattedTime,
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -286,7 +316,7 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
 
                       // Message
                       Text(
-                        alert.message,
+                        widget.body,
                         style: GoogleFonts.cairo(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -302,18 +332,20 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          if (alert.name.isNotEmpty)
+                          if (widget.workerName != null &&
+                              widget.workerName!.isNotEmpty)
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.person_outline_rounded,
                                   size: 13,
-                                  color: alert.typeColor.withValues(alpha: 0.7),
+                                  color: widget.accentColor
+                                      .withValues(alpha: 0.7),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  alert.name,
+                                  widget.workerName!,
                                   style: GoogleFonts.cairo(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -355,7 +387,7 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
     );
   }
 
-  Widget _buildIconBadge(AlertModel alert) {
+  Widget _buildIconBadge() {
     return Container(
       width: 48,
       height: 48,
@@ -364,13 +396,13 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            alert.typeColor.withValues(alpha: 0.15),
-            alert.typeColor.withValues(alpha: 0.05),
+            widget.accentColor.withValues(alpha: 0.15),
+            widget.accentColor.withValues(alpha: 0.05),
           ],
         ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: alert.typeColor.withValues(alpha: 0.2),
+          color: widget.accentColor.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -378,9 +410,9 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
         alignment: Alignment.center,
         children: [
           Icon(
-            alert.typeIcon,
+            widget.icon,
             size: 24,
-            color: alert.typeColor,
+            color: widget.accentColor,
           ),
           // Pulsing dot indicator
           Positioned(
@@ -407,20 +439,4 @@ class _InAppNotificationBannerState extends State<_InAppNotificationBanner>
       ),
     );
   }
-
-  // ── Gradient helpers ─────────────────────────────────────────────────────
-
-  Color _cardGradientStart(AlertType type) => switch (type) {
-        AlertType.ppe  => const Color(0xFFFFF5F5),
-        AlertType.zone => const Color(0xFFFFF8F0),
-        AlertType.fall => const Color(0xFFFFF7ED),
-        AlertType.unknown => const Color(0xFFF8FAFC),
-      };
-
-  Color _cardGradientEnd(AlertType type) => switch (type) {
-        AlertType.ppe  => const Color(0xFFFFFFFF),
-        AlertType.zone => const Color(0xFFFFFFFF),
-        AlertType.fall => const Color(0xFFFFFFFF),
-        AlertType.unknown => const Color(0xFFFFFFFF),
-      };
 }

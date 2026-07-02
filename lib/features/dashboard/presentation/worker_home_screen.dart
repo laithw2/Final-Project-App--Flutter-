@@ -8,7 +8,7 @@ import '../../safety_alerts/presentation/worker_alerts_view.dart';
 import '../../worker_history/presentation/worker_history_view.dart';
 
 import '../../profile/presentation/profile_view.dart';
-import '../../../core/presentation/widgets/salamtak_header.dart';
+import '../../../core/widgets/salamtak_header.dart';
 
 class WorkerHomeScreen extends StatefulWidget {
   const WorkerHomeScreen({super.key});

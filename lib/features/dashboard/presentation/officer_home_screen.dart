@@ -11,7 +11,7 @@ import '../../analytics/data/analytics_model.dart';
 import '../../analytics/data/analytics_service.dart';
 import '../../analytics/presentation/analytics_view.dart';
 import '../../profile/presentation/profile_view.dart';
-import '../../../core/presentation/widgets/salamtak_header.dart';
+import '../../../core/widgets/salamtak_header.dart';
 
 class OfficerHomeScreen extends StatefulWidget {
   const OfficerHomeScreen({super.key});

@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../data/user_api_service.dart';
+import '../data/user_management_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  States
@@ -132,7 +132,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
     emit(const UserManagementLoading());
 
     try {
-      final users = await UserApiService.fetchUsers(token: _token);
+      final users = await UserManagementService.fetchUsers(token: _token);
       emit(UserManagementLoaded(users: users));
     } catch (e) {
       debugPrint('UserManagementCubit.loadUsers error: $e');
@@ -146,7 +146,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
   /// the new data arrives). Useful after navigation returns from add-user.
   Future<void> refreshUsers() async {
     try {
-      final users = await UserApiService.fetchUsers(token: _token);
+      final users = await UserManagementService.fetchUsers(token: _token);
       emit(UserManagementLoaded(users: users));
     } catch (e) {
       debugPrint('UserManagementCubit.refreshUsers error: $e');
@@ -172,7 +172,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
     ));
 
     try {
-      await UserApiService.createUser(
+      await UserManagementService.createUser(
         token: _token,
         name: name,
         phone: phone,
@@ -183,7 +183,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
       );
 
       // Re-fetch to get the authoritative list with the new user
-      final users = await UserApiService.fetchUsers(token: _token);
+      final users = await UserManagementService.fetchUsers(token: _token);
       final loaded = UserManagementLoaded(users: users);
 
       emit(UserManagementOperationSuccess(
@@ -214,7 +214,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
     ));
 
     try {
-      await UserApiService.deleteUser(token: _token, username: username);
+      await UserManagementService.deleteUser(token: _token, username: username);
 
       // Optimistic removal from local list
       final updatedUsers =
@@ -250,14 +250,14 @@ class UserManagementCubit extends Cubit<UserManagementState> {
     ));
 
     try {
-      await UserApiService.updateUserRole(
+      await UserManagementService.updateUserRole(
         token: _token,
         username: username,
         newRole: newRole,
       );
 
       // Re-fetch so all fields (including role-dependent ones) are consistent
-      final users = await UserApiService.fetchUsers(token: _token);
+      final users = await UserManagementService.fetchUsers(token: _token);
       final loaded = UserManagementLoaded(users: users);
 
       emit(UserManagementOperationSuccess(
@@ -289,7 +289,7 @@ class UserManagementCubit extends Cubit<UserManagementState> {
     ));
 
     try {
-      await UserApiService.updatePassword(
+      await UserManagementService.updatePassword(
         token: _token,
         username: username,
         newPassword: newPassword,

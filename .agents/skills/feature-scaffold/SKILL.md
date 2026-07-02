@@ -22,6 +22,7 @@ lib/
 ├── core/                    # Shared across all features
 │   ├── models/              # Shared data models (e.g., user_model.dart)
 │   ├── network/             # API configuration (api_constants.dart)
+│   ├── services/            # Shared service singletons (FCM, notifications, secure storage)
 │   ├── utils/               # Constants, colors (app_colors.dart), helpers
 │   └── widgets/             # Shared widgets (custom buttons, loaders)
 │
@@ -115,6 +116,8 @@ class <FeatureName>Screen extends StatefulWidget {
 - Use `GoogleFonts.cairo()` for body text
 - Use colors from `core/utils/app_colors.dart`
 - Background: `Color(0xFFF7F9FB)`
+- **Naming**: top-level routed screens use `<feature>_screen.dart`; embedded
+  tab-content widgets (not directly navigated to) use `<feature>_view.dart`.
 
 ### Step 5: Wire up
 

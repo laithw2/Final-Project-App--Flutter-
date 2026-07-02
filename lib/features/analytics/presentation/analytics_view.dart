@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/utils/app_colors.dart';
 import '../cubit/analytics_cubit.dart';
 import '../cubit/reports_cubit.dart';
 import '../data/analytics_model.dart';
@@ -48,34 +49,30 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     super.dispose();
   }
 
-  // ── Colors ──────────────────────────────────────────────────────────────────
-  static const _primary        = Color(0xFF005EA4);
-  static const _primaryLight   = Color(0xFF0077CE);
-  static const _primarySurface = Color(0xFFD3E4FF);
-  static const _textPrimary    = Color(0xFF191C1E);
-  static const _textSecondary  = Color(0xFF48626E);
-  static const _textMuted      = Color(0xFF717880);
-  static const _white          = Colors.white;
+  // Colors sourced from AppColors (core/utils/app_colors.dart).
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<AnalyticsCubit>.value(
-      value: _cubit,
-      child: BlocBuilder<AnalyticsCubit, AnalyticsState>(
-        builder: (context, state) {
-          if (state is AnalyticsLoading || state is AnalyticsInitial) {
-            return const Center(
-              child: CircularProgressIndicator(color: _primary),
-            );
-          }
-          if (state is AnalyticsError) {
-            return _buildError(state.message);
-          }
-          if (state is AnalyticsLoaded) {
-            return _buildContent(state);
-          }
-          return const SizedBox.shrink();
-        },
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: BlocProvider<AnalyticsCubit>.value(
+        value: _cubit,
+        child: BlocBuilder<AnalyticsCubit, AnalyticsState>(
+          builder: (context, state) {
+            if (state is AnalyticsLoading || state is AnalyticsInitial) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              );
+            }
+            if (state is AnalyticsError) {
+              return _buildError(state.message);
+            }
+            if (state is AnalyticsLoaded) {
+              return _buildContent(state);
+            }
+            return const SizedBox.shrink();
+          },
+        ),
       ),
     );
   }
@@ -104,7 +101,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               style: GoogleFonts.cairo(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: _textSecondary,
+                color: AppColors.textTertiary,
               ),
             ),
             const SizedBox(height: 20),
@@ -183,7 +180,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               style: GoogleFonts.notoKufiArabic(
                 fontSize: 24,
                 fontWeight: FontWeight.w900,
-                color: _textPrimary,
+                color: AppColors.textPrimary,
                 letterSpacing: -0.5,
               ),
             ),
@@ -193,7 +190,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               style: GoogleFonts.cairo(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: _textMuted,
+                color: AppColors.textMuted,
               ),
             ),
           ],
@@ -205,14 +202,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [_primary, _primaryLight],
+                colors: [AppColors.primary, AppColors.primaryLight],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
                 BoxShadow(
-                  color: _primary.withValues(alpha: 0.3),
+                  color: AppColors.primary.withValues(alpha: 0.3),
                   blurRadius: 8,
                   offset: const Offset(0, 3),
                 ),
@@ -222,14 +219,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(Icons.download_rounded,
-                    size: 16, color: _white),
+                    size: 16, color: Colors.white),
                 const SizedBox(width: 6),
                 Text(
                   'تصدير التقرير',
                   style: GoogleFonts.cairo(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: _white,
+                    color: Colors.white,
                   ),
                 ),
               ],
@@ -291,11 +288,11 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: _textPrimary.withValues(alpha: 0.05),
+            color: AppColors.textPrimary.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -327,7 +324,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
             style: GoogleFonts.cairo(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: _textMuted,
+              color: AppColors.textMuted,
             ),
           ),
         ],
@@ -345,7 +342,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     final Color badgeText;
     if (compliancePercent >= 0.90) {
       badgeLabel = '✓ ممتاز';
-      badgeBg = _primarySurface;
+      badgeBg = AppColors.primarySurface;
       badgeText = const Color(0xFF004881);
     } else if (compliancePercent >= 0.70) {
       badgeLabel = '⚠ جيد';
@@ -368,7 +365,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               painter: _DonutPainter(
                 value: compliancePercent,
                 trackColor: const Color(0xFFECEEF0),
-                fillColor: _primary,
+                fillColor: AppColors.primary,
               ),
               child: Center(
                 child: Text(
@@ -376,7 +373,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   style: GoogleFonts.manrope(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: _primary,
+                    color: AppColors.primary,
                   ),
                 ),
               ),
@@ -392,7 +389,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   style: GoogleFonts.notoKufiArabic(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: _textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -401,7 +398,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   style: GoogleFonts.cairo(
                     fontSize: 12,
                     fontWeight: FontWeight.w400,
-                    color: _textSecondary,
+                    color: AppColors.textTertiary,
                     height: 1.6,
                   ),
                 ),
@@ -446,8 +443,8 @@ class _AnalyticsViewState extends State<AnalyticsView> {
           const SizedBox(height: 16),
           _insightRow(
             icon: Icons.calendar_today_rounded,
-            iconBg: _primarySurface,
-            iconColor: _primary,
+            iconBg: AppColors.primarySurface,
+            iconColor: AppColors.primary,
             label: 'أكثر الأيام ازدحاماً',
             value: stats.busiestDay,
           ),
@@ -491,7 +488,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 style: GoogleFonts.cairo(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: _textMuted,
+                  color: AppColors.textMuted,
                 ),
               ),
               Text(
@@ -499,7 +496,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 style: GoogleFonts.notoKufiArabic(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: _textPrimary,
+                  color: AppColors.textPrimary,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -527,7 +524,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   style: GoogleFonts.notoKufiArabic(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: _textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -536,7 +533,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 child: CupertinoSlidingSegmentedControl<ChartPeriod>(
                   groupValue: state.chartPeriod,
                   backgroundColor: const Color(0xFFECEEF0),
-                  thumbColor: _white,
+                  thumbColor: Colors.white,
                   padding: const EdgeInsets.all(2),
                   children: {
                     ChartPeriod.daily: Padding(
@@ -581,14 +578,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.insert_chart_outlined_rounded,
-                        size: 32, color: _textMuted.withValues(alpha: 0.5)),
+                        size: 32, color: AppColors.textMuted.withValues(alpha: 0.5)),
                     const SizedBox(height: 8),
                     Text(
                       'لا توجد بيانات كافية',
                       style: GoogleFonts.cairo(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _textMuted,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -637,7 +634,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                   value.toInt().toString(),
                   style: GoogleFonts.inter(
                     fontSize: 10,
-                    color: _textMuted,
+                    color: AppColors.textMuted,
                     fontWeight: FontWeight.w500,
                   ),
                 );
@@ -663,7 +660,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                     _shortLabel(data[idx].label),
                     style: GoogleFonts.inter(
                       fontSize: 9,
-                      color: _textMuted,
+                      color: AppColors.textMuted,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -683,14 +680,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 GoogleFonts.cairo(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: _white),
+                    color: Colors.white),
                 children: [
                   TextSpan(
                     text: rod.toY.toInt().toString(),
                     style: GoogleFonts.manrope(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: _white,
+                      color: Colors.white,
                     ),
                   ),
                 ],
@@ -708,7 +705,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(6)),
                 gradient: const LinearGradient(
-                  colors: [_primary, _primaryLight],
+                  colors: [AppColors.primary, AppColors.primaryLight],
                   begin: Alignment.bottomCenter,
                   end: Alignment.topCenter,
                 ),
@@ -755,7 +752,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               'لا توجد بيانات مستخدمين حالياً',
               style: GoogleFonts.cairo(
                 fontSize: 13,
-                color: _textMuted,
+                color: AppColors.textMuted,
               ),
             ),
           ),
@@ -797,7 +794,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                             fontWeight: FontWeight.w800,
                             color: isTop
                                 ? const Color(0xFF7F5300)
-                                : _textMuted,
+                                : AppColors.textMuted,
                           ),
                         ),
                       ),
@@ -809,7 +806,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                         style: GoogleFonts.cairo(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: _textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -820,7 +817,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color:
-                            isTop ? const Color(0xFFBA1A1A) : _textSecondary,
+                            isTop ? const Color(0xFFBA1A1A) : AppColors.textTertiary,
                       ),
                     ),
                   ],
@@ -833,7 +830,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                     minHeight: 6,
                     backgroundColor: const Color(0xFFECEEF0),
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      isTop ? const Color(0xFFBA1A1A) : _primary,
+                      isTop ? const Color(0xFFBA1A1A) : AppColors.primary,
                     ),
                   ),
                 ),
@@ -856,11 +853,11 @@ class _AnalyticsViewState extends State<AnalyticsView> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: _primarySurface,
+                  color: AppColors.primarySurface,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check_circle_outline_rounded,
-                    size: 28, color: _primary),
+                    size: 28, color: AppColors.primary),
               ),
               const SizedBox(height: 12),
               Text(
@@ -868,7 +865,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 style: GoogleFonts.cairo(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: _textSecondary,
+                  color: AppColors.textTertiary,
                 ),
               ),
             ],
@@ -902,11 +899,11 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: _white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: _textPrimary.withValues(alpha: 0.05),
+              color: AppColors.textPrimary.withValues(alpha: 0.05),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -964,7 +961,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                       style: GoogleFonts.notoKufiArabic(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: _textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -976,7 +973,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                       alert.message,
                       style: GoogleFonts.cairo(
                         fontSize: 11,
-                        color: _textSecondary,
+                        color: AppColors.textTertiary,
                         height: 1.4,
                       ),
                       maxLines: 2,
@@ -994,7 +991,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                           _timeAgo(alert.timestamp),
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: _textMuted,
+                            color: AppColors.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -1039,7 +1036,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
             textAlign: TextAlign.center,
             style: GoogleFonts.cairo(
               fontSize: 9,
-              color: _textMuted,
+              color: AppColors.textMuted,
             ),
           ),
         ],
@@ -1064,11 +1061,11 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: _textPrimary.withValues(alpha: 0.05),
+            color: AppColors.textPrimary.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1084,10 +1081,10 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: _primarySurface,
+            color: AppColors.primarySurface,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 16, color: _primary),
+          child: Icon(icon, size: 16, color: AppColors.primary),
         ),
         const SizedBox(width: 10),
         Text(
@@ -1095,7 +1092,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
           style: GoogleFonts.notoKufiArabic(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: _textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
       ],
@@ -1113,14 +1110,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [_primary, _primaryLight],
+            colors: [AppColors.primary, AppColors.primaryLight],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: _primary.withValues(alpha: 0.3),
+              color: AppColors.primary.withValues(alpha: 0.3),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -1129,14 +1126,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: _white),
+            Icon(icon, size: 16, color: Colors.white),
             const SizedBox(width: 8),
             Text(
               label,
               style: GoogleFonts.cairo(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: _white,
+                color: Colors.white,
               ),
             ),
           ],
@@ -1179,12 +1176,6 @@ class _ReportsSheetBody extends StatefulWidget {
 }
 
 class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
-  static const _primary      = Color(0xFF005EA4);
-  static const _primaryLight = Color(0xFF0077CE);
-  static const _textPrimary  = Color(0xFF191C1E);
-  static const _textSecondary= Color(0xFF48626E);
-  static const _textMuted    = Color(0xFF717880);
-  static const _white        = Colors.white;
 
   static const _monthNamesAr = {
     0:  'الكل',
@@ -1247,12 +1238,12 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: _white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE4E7EB)),
         boxShadow: [
           BoxShadow(
-            color: _textPrimary.withValues(alpha: 0.04),
+            color: AppColors.textPrimary.withValues(alpha: 0.04),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1260,7 +1251,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: _primary),
+          Icon(icon, size: 16, color: AppColors.primary),
           const SizedBox(width: 8),
           Expanded(
             child: DropdownButtonHideUnderline(
@@ -1269,11 +1260,11 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                 isDense: true,
                 isExpanded: true,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18, color: _textMuted),
+                    size: 18, color: AppColors.textMuted),
                 style: GoogleFonts.cairo(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: _textPrimary,
+                  color: AppColors.textPrimary,
                 ),
                 items: items,
                 onChanged: onChanged,
@@ -1319,12 +1310,12 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [_primary, _primaryLight],
+                        colors: [AppColors.primary, AppColors.primaryLight],
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.description_rounded,
-                        size: 20, color: _white),
+                        size: 20, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1336,14 +1327,14 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                           style: GoogleFonts.notoKufiArabic(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: _textPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
                           'اختر تقريراً لتحميله',
                           style: GoogleFonts.cairo(
                             fontSize: 12,
-                            color: _textMuted,
+                            color: AppColors.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -1359,7 +1350,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(Icons.close_rounded,
-                          size: 18, color: _textMuted),
+                          size: 18, color: AppColors.textMuted),
                     ),
                   ),
                 ],
@@ -1419,7 +1410,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                 builder: (ctx, state) {
                   if (state is ReportsLoading) {
                     return const Center(
-                      child: CircularProgressIndicator(color: _primary),
+                      child: CircularProgressIndicator(color: AppColors.primary),
                     );
                   }
                   if (state is ReportsError) {
@@ -1488,14 +1479,14 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _white,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: isLatest
-                ? Border.all(color: _primary.withValues(alpha: 0.3), width: 1.5)
+                ? Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 1.5)
                 : null,
             boxShadow: [
               BoxShadow(
-                color: _textPrimary.withValues(alpha: 0.05),
+                color: AppColors.textPrimary.withValues(alpha: 0.05),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -1515,7 +1506,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                 child: Icon(
                   Icons.picture_as_pdf_rounded,
                   size: 22,
-                  color: isLatest ? _primary : _textMuted,
+                  color: isLatest ? AppColors.primary : AppColors.textMuted,
                 ),
               ),
               const SizedBox(width: 14),
@@ -1535,7 +1526,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                                 horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [_primary, _primaryLight],
+                                colors: [AppColors.primary, AppColors.primaryLight],
                               ),
                               borderRadius: BorderRadius.circular(20),
                             ),
@@ -1544,7 +1535,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                               style: GoogleFonts.cairo(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: _white,
+                                color: Colors.white,
                               ),
                             ),
                           ),
@@ -1592,7 +1583,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                       style: GoogleFonts.cairo(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: _textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1603,14 +1594,14 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                     Row(
                       children: [
                         const Icon(Icons.calendar_today_rounded,
-                            size: 12, color: _textMuted),
+                            size: 12, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Text(
                           _formatDate(report.createdAt),
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: _textSecondary,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
@@ -1627,7 +1618,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                   height: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    color: _primary,
+                    color: AppColors.primary,
                   ),
                 )
               else
@@ -1638,7 +1629,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.download_rounded,
-                      size: 18, color: _primary),
+                      size: 18, color: AppColors.primary),
                 ),
             ],
           ),
@@ -1661,7 +1652,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.folder_open_rounded,
-                  size: 32, color: _primary),
+                  size: 32, color: AppColors.primary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -1669,7 +1660,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
               style: GoogleFonts.cairo(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: _textSecondary,
+                color: AppColors.textTertiary,
               ),
             ),
           ],
@@ -1701,7 +1692,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
               style: GoogleFonts.cairo(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: _textSecondary,
+                color: AppColors.textTertiary,
               ),
             ),
             const SizedBox(height: 16),
@@ -1714,7 +1705,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                     horizontal: 20, vertical: 10),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [_primary, _primaryLight],
+                    colors: [AppColors.primary, AppColors.primaryLight],
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1723,7 +1714,7 @@ class _ReportsSheetBodyState extends State<_ReportsSheetBody> {
                   style: GoogleFonts.cairo(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: _white,
+                    color: Colors.white,
                   ),
                 ),
               ),

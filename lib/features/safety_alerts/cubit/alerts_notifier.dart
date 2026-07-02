@@ -5,6 +5,7 @@ import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
 import '../data/alerts_repository.dart';
 import '../data/alerts_service.dart';
+import 'alert_notification_args.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Status & filter enums
@@ -254,8 +255,16 @@ class AlertsNotifier extends ChangeNotifier {
     notifyListeners();
 
     // Show in-app notification banner
+    final notifArgs = AlertNotificationArgs.fromAlert(alert);
     InAppNotificationService.instance.show(
-      alert: alert,
+      title: notifArgs.title,
+      body: notifArgs.body,
+      workerName: notifArgs.workerName,
+      formattedTime: notifArgs.formattedTime,
+      accentColor: notifArgs.accentColor,
+      icon: notifArgs.icon,
+      gradientStart: notifArgs.gradientStart,
+      gradientEnd: notifArgs.gradientEnd,
       onTap: onNotificationTap,
     );
   }

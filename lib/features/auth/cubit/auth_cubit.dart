@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/models/user_model.dart';
-import '../../../core/utils/secure_storage_service.dart';
+import '../../../core/services/secure_storage_service.dart';
 import '../data/auth_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────

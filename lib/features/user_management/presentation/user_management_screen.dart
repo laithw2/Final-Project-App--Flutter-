@@ -1,20 +1,20 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import '../data/user_api_service.dart';
+import '../data/user_management_service.dart';
 
-class AdminAddUserScreen extends StatefulWidget {
+class UserManagementScreen extends StatefulWidget {
   final String token;
 
-  const AdminAddUserScreen({super.key, required this.token});
+  const UserManagementScreen({super.key, required this.token});
 
   @override
-  State<AdminAddUserScreen> createState() => _AdminAddUserScreenState();
+  State<UserManagementScreen> createState() => _UserManagementScreenState();
 }
 
-class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
+class _UserManagementScreenState extends State<UserManagementScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _usernameController = TextEditingController();
@@ -756,7 +756,7 @@ class _AdminAddUserScreenState extends State<AdminAddUserScreen> {
         imgBase64 = base64Encode(bytes);
       }
 
-      await UserApiService.createUser(
+      await UserManagementService.createUser(
         token: widget.token,
         name: _fullNameController.text.trim(),
         phone: _phoneController.text.trim(),

@@ -49,17 +49,29 @@ class OfficerDashboardStats {
   final List<StatDataPoint> weeklyStats;
   final List<StatDataPoint> monthlyStats;
 
-  // ── Computed compliance getters ──────────────────────────────────────────
+  // ── Computed totals ───────────────────────────────────────────────────────
 
   /// Sum of all violation counts from the API.
   int get totalAlerts => totalFalls + totalPPE + totalZone;
 
-  /// Heuristic compliance rate: start at 100%, deduct 2% per violation.
-  /// Clamped to [0.0, 1.0]. The penalty factor can be tuned later.
+  // ── Compliance formula ──────────────────────────────────────────────────
+  //
+  //  Hyperbolic decay:  rate = baseline / (baseline + N)
+  //
+  //  Properties:
+  //   • N = 0   → 100 %
+  //   • N = baseline → 50 %   (tune this constant to fit real-world scale)
+  //   • N = 1   → ≈ 99.5 %   (single alert barely visible on gauge)
+  //   • Never reaches 0 — fair for high-volume workplaces
+  //
+  //  Change [_complianceBaseline] to adjust sensitivity:
+  //   lower  = harsher scoring,  higher = more lenient.
+  static const _complianceBaseline = 200.0;
+
+  /// Hyperbolic compliance rate in [0.0, 1.0].
   double get compliancePercent {
     if (totalAlerts == 0) return 1.0;
-    final double penalty = totalAlerts * 0.02;
-    return (1.0 - penalty).clamp(0.0, 1.0);
+    return _complianceBaseline / (_complianceBaseline + totalAlerts);
   }
 
   /// Human-readable compliance string, e.g. "68%".

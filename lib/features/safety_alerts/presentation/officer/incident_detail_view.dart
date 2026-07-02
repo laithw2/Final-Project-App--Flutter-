@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,7 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../cubit/officer_alerts_cubit.dart';
 import '../../data/alert_model.dart';
 import '../../data/alerts_service.dart';
-import '../../../../features/user_management/data/user_api_service.dart';
+import '../../../../features/user_management/data/user_management_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Incident Detail View — Bento Box layout
@@ -771,7 +771,7 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
 
   Future<void> _loadWorkers() async {
     try {
-      final users = await UserApiService.fetchUsers(token: widget.token);
+      final users = await UserManagementService.fetchUsers(token: widget.token);
       // Filter workers only (role == 2)
       final workers = users.where((u) => u.role == 2).toList();
       setState(() {

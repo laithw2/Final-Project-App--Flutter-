@@ -144,11 +144,23 @@ class AlertModel {
   };
 
   IconData get typeIcon => switch (type) {
-    AlertType.ppe => Icons.engineering_rounded,
-    AlertType.zone => Icons.warning_amber_rounded,
-    AlertType.fall => Icons.personal_injury_outlined,
+    AlertType.ppe     => Icons.engineering_rounded,
+    AlertType.zone    => Icons.warning_amber_rounded,
+    AlertType.fall    => Icons.personal_injury_outlined,
     AlertType.unknown => Icons.notifications_outlined,
   };
+
+  /// Gradient start colour for the in-app notification banner card.
+  Color get notificationGradientStart => switch (type) {
+    AlertType.ppe     => const Color(0xFFFFF5F5),
+    AlertType.zone    => const Color(0xFFFFF8F0),
+    AlertType.fall    => const Color(0xFFFFF7ED),
+    AlertType.unknown => const Color(0xFFF8FAFC),
+  };
+
+  /// Gradient end colour for the in-app notification banner card.
+  /// Constant white across all alert types.
+  Color get notificationGradientEnd => const Color(0xFFFFFFFF);
 
   /// e.g.  "08:42 ص"
   String get formattedTime {

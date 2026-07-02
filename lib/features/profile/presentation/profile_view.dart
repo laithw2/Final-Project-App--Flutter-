@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/utils/secure_storage_service.dart';
-import '../../user_management/data/user_api_service.dart';
+import '../../../core/services/secure_storage_service.dart';
+import '../../user_management/data/user_management_service.dart';
 import '../cubit/profile_cubit.dart';
 import '../data/profile_model.dart';
 import 'camera_management_view.dart';
@@ -1437,7 +1437,7 @@ class _ProfileBody extends StatelessWidget {
                                     setSheetState(() => isUpdating = true);
 
                                     try {
-                                      await UserApiService.updatePassword(
+                                      await UserManagementService.updatePassword(
                                         token: token,
                                         username: profile.username,
                                         newPassword:

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/models/user_model.dart';
 import '../../../core/network/api_constants.dart';
-import '../../../core/utils/fcm_service.dart';
-import '../../../core/utils/secure_storage_service.dart';
+import '../../../core/services/fcm_service.dart';
+import '../../../core/services/secure_storage_service.dart';
 import 'auth_service.dart';
 
 /// Real API implementation that calls the backend login endpoint.
@@ -12,7 +12,7 @@ import 'auth_service.dart';
 ///   1. Retrieve FCM token (non-blocking — null if Firebase is not configured)
 ///   2. POST to /auth/login including the fcmToken in the body
 ///   3. Persist returned JWT via [SecureStorageService]
-class ApiAuthService implements AuthService {
+class AuthApiService implements AuthService {
   @override
   Future<AppUser?> login(String username, String password) async {
     try {

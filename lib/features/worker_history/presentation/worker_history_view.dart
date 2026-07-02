@@ -12,9 +12,12 @@ class WorkerHistoryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: notifier,
-      builder: (_, _) => _buildBody(),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AnimatedBuilder(
+        animation: notifier,
+        builder: (_, _) => _buildBody(),
+      ),
     );
   }
 

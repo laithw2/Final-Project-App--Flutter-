@@ -81,8 +81,8 @@ class ApiUser {
   String get statusArabic => active ? 'نشط' : 'غير نشط';
 }
 
-// ── User API Service ──
-class UserApiService {
+// ── User Management Service ──
+class UserManagementService {
   /// Fetches all users from the backend.
   static Future<List<ApiUser>> fetchUsers({
     required String token,
