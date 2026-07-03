@@ -8,7 +8,10 @@ enum AlertType { ppe, zone, fall, unknown }
 
 AlertType _parseAlertType(String? raw) {
   if (raw == null || raw.isEmpty) return AlertType.unknown;
-  final normalized = raw.trim().toUpperCase().replaceAll(RegExp(r'[_\-\s]+'), '');
+  final normalized = raw.trim().toUpperCase().replaceAll(
+    RegExp(r'[_\-\s]+'),
+    '',
+  );
   // Match PPE variants: "PPE", "ppe-alert", "PPE_VIOLATION", "ppeAlert", etc.
   if (normalized.contains('PPE')) return AlertType.ppe;
   // Match FALL variants: "FALL", "fall-alert", "FALL_ALERT", "fallAlert", etc.
@@ -144,17 +147,17 @@ class AlertModel {
   };
 
   IconData get typeIcon => switch (type) {
-    AlertType.ppe     => Icons.engineering_rounded,
-    AlertType.zone    => Icons.warning_amber_rounded,
-    AlertType.fall    => Icons.personal_injury_outlined,
+    AlertType.ppe => Icons.engineering_rounded,
+    AlertType.zone => Icons.warning_amber_rounded,
+    AlertType.fall => Icons.personal_injury_outlined,
     AlertType.unknown => Icons.notifications_outlined,
   };
 
   /// Gradient start colour for the in-app notification banner card.
   Color get notificationGradientStart => switch (type) {
-    AlertType.ppe     => const Color(0xFFFFF5F5),
-    AlertType.zone    => const Color(0xFFFFF8F0),
-    AlertType.fall    => const Color(0xFFFFF7ED),
+    AlertType.ppe => const Color(0xFFFFF5F5),
+    AlertType.zone => const Color(0xFFFFF8F0),
+    AlertType.fall => const Color(0xFFFFF7ED),
     AlertType.unknown => const Color(0xFFF8FAFC),
   };
 
@@ -220,5 +223,46 @@ class AlertModel {
     imgImage: imgImage,
     message: message,
     workerId: workerId,
+  );
+
+  // ── Persistence (sqflite cache — WI-4a) ────────────────────────────────────
+
+  /// Serializes this alert into a cache row. The DAO adds the scope columns
+  /// (`feed`, `cachedAt`); this map holds only the model's own fields.
+  /// [timestamp] is stored as epoch millis and [type] as its enum name.
+  Map<String, Object?> toMap() => {
+    'alertId': alertId,
+    'type': type.name,
+    'rawType': rawType,
+    'name': name,
+    'timestamp': timestamp.millisecondsSinceEpoch,
+    'conf': conf ? 1 : 0,
+    'missingItem': missingItem,
+    'severity': severity,
+    'zoneId': zoneId,
+    'imgImage': imgImage,
+    'message': message,
+    'workerId': workerId,
+  };
+
+  /// Rebuilds an [AlertModel] from a cached row (see [toMap]).
+  factory AlertModel.fromMap(Map<String, Object?> map) => AlertModel(
+    alertId: map['alertId'] as String? ?? '',
+    type: AlertType.values.firstWhere(
+      (t) => t.name == map['type'],
+      orElse: () => AlertType.unknown,
+    ),
+    rawType: map['rawType'] as String? ?? '',
+    name: map['name'] as String? ?? '',
+    timestamp: DateTime.fromMillisecondsSinceEpoch(
+      (map['timestamp'] as int?) ?? 0,
+    ),
+    conf: (map['conf'] as int? ?? 0) == 1,
+    missingItem: map['missingItem'] as String?,
+    severity: map['severity'] as String?,
+    zoneId: map['zoneId'] as int?,
+    imgImage: map['imgImage'] as String?,
+    message: map['message'] as String? ?? '',
+    workerId: map['workerId'] as String?,
   );
 }

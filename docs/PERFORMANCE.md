@@ -155,3 +155,100 @@ on the low-end target, collapse the triple shadows to one or two.
 **Bottom line:** there is no safe, non-speculative rendering change left to make. The
 real next step is a **profile-mode capture on a low-end device** to decide whether the
 two `IntrinsicHeight` sites or the shadow stacks actually cost anything.
+
+## Offline-first sprint — WI-1: isolate JSON parsing
+
+- `alerts_service.dart`: heavy list parsing now runs off the main isolate. A top-level
+  `_parseAlerts` (the `compute` entry point) + a size-gated `_decodeAlerts` helper back
+  the three list endpoints (`fetchAlertsByUsername`, `fetchAlertsFromEndpoint`,
+  `fetchWorkerAlertsByType`). Payloads under `_kIsolateParseThreshold` (~50 KB) parse
+  inline (isolate hop would cost more than it saves — e.g. 20-item officer pages); larger
+  payloads (the unpaginated worker full-history load) offload to a background isolate.
+  Method signatures are unchanged, so the aggregator, notifier, and cubit are untouched.
+- Verified: `flutter analyze` clean; `test/isolate_parse_test.dart` confirms
+  `List<AlertModel>` survives a real `compute()` round-trip (sendability). Runtime
+  frame-time delta still needs a device profile capture.
+
+## Offline-first sprint — WI-4a: local cache foundation
+
+- New deps: `sqflite` + `path` (runtime), `sqflite_common_ffi` (dev, for off-device tests).
+- `AlertModel.toMap()/fromMap()` — cache serialization (`timestamp` as epoch millis,
+  `type` as enum name).
+- `core/database/app_database.dart` — opens/creates the SQLite cache. One `alerts` table
+  keyed by a **composite PK `(feed, alertId)`** (the same alert can live under a worker
+  feed and an officer feed independently), plus an index on `(feed, conf, timestamp)`. A
+  `debugPathOverride` hook lets tests point it at an in-memory DB.
+- `features/safety_alerts/data/alert_cache_dao.dart` — `AlertCacheDao` with `upsertAll`
+  (batch `INSERT OR REPLACE` = dedupe/merge), `getByFeed` (conf filter + newest-first +
+  `limit`/`offset` paging), `countByFeed`, `newestTimestamp` (the incremental cursor), and
+  `clearFeed`.
+- Verified: `flutter analyze` clean; `test/alert_cache_dao_test.dart` runs the DAO against
+  real in-memory SQLite (5 tests) — dedupe, conf-flip replace, ordering, pagination,
+  cursor, feed isolation, eviction.
+
+## Offline-first sprint — WI-4b: worker feed cache-first
+
+- `alerts_notifier.dart`: `loadAlerts` is cache-first (feed key `worker:<userId>`). On
+  entry it paints cached alerts instantly — no spinner when a cache exists — then refreshes
+  from the network, re-renders, and `upsertAll`s. A failed refresh keeps showing cached
+  data (offline-first) instead of erroring; only a cold, empty cache shows loading→error.
+  `confirmAlert` writes the confirmed row through to the cache so re-entry isn't stale.
+- `AlertsNotifier` gained an injectable `{repository, cache}` constructor (defaults to the
+  real implementations) as a test seam — call sites are unchanged.
+- Verified: `flutter analyze` clean; `test/alerts_notifier_cache_test.dart` (3 tests)
+  drives `loadAlerts` through a fake repo + in-memory SQLite: cache-first render (no
+  spinner on re-entry), offline resilience (network down → cached, no error), cold-cache
+  loading→error fallback.
+
+## Offline-first sprint — WI-4c: officer feed cache-first
+
+- `officer_alerts_cubit.dart`: `_loadPage1` is cache-first, keyed per filter combination
+  (`officer:<typeFilter>:<filterMode>`). It emits cached page 1 instantly (no spinner if
+  cached), then refreshes page 1, `upsertAll`s, and re-emits; a failed refresh keeps cached
+  data and only errors on a cold cache. `fetchMoreAlerts` upserts each fetched page.
+  Network pagination is otherwise unchanged (cache-first covers page 1); filter switches
+  are instant when that combination was previously cached.
+- `OfficerAlertsCubit` gained an injectable `{repository, cache}` constructor as a test seam.
+- Verified: `flutter analyze` clean; `test/officer_alerts_cubit_cache_test.dart` (3 tests)
+  drive `_loadPage1` through a fake repo + in-memory SQLite — cache-first (no Loading on
+  re-entry), offline (no Error), cold-cache Loading→Error.
+- Deferred (WI-4d): `pushLiveAlert` (WebSocket) and `assignWorker` write-through. The
+  latter changes feed membership (known↔unknown), so it's left to the refresh to reconcile.
+
+## Offline-first sprint — WI-4d: live-channel + assign write-through
+
+- **WebSocket write-through.** A live alert arriving over the socket is now persisted the
+  moment it's shown, so it survives a background→foreground toggle or a screen re-entry
+  instead of vanishing until the next fetch:
+  - `alerts_notifier.dart` `pushRealTimeAlert` → `unawaited(_cache.upsertAll(worker:<id>, [alert]))`.
+  - `officer_alerts_cubit.dart` `pushLiveAlert` → `unawaited(_cache.upsertAll(<feed>, [alert]))`,
+    written only when the alert passed the active dual-axis filter (so the cache mirrors the
+    feed it's keyed to). Both are fire-and-forget — the in-memory UI is already updated.
+- **Assign write-through.** `assignWorker` now `upsertAll`s the patched alert (assigned
+  worker, `isWorkerKnown` = true) into the current feed before emitting success, so a
+  re-entry reads the assignment from cache rather than the stale "unknown" row.
+- **Analytics dashboard cache (client-only, offline-first).** The officer analytics page is
+  now cache-first, same shape as the alert feeds:
+  - New generic `kv_cache` table (`app_database.dart`, schema **bumped to v2** with an
+    `onUpgrade` that `CREATE TABLE IF NOT EXISTS`) + `KeyValueCacheDao` (`core/database/`),
+    a domain-agnostic string-key → JSON-blob store for structured caches that aren't a list
+    of alerts.
+  - `OfficerDashboardStats.toJson()` mirrors `fromJson` for lossless round-tripping;
+    `recentEvents` reuse `AlertModel.toMap/fromMap`.
+  - `analytics_cubit.dart` `loadAnalytics` paints the cached dashboard instantly (no spinner
+    when cached), refreshes both endpoints, re-emits, and re-caches under `analytics:officer`;
+    a failed refresh keeps cached data and only errors on a cold cache. The selected
+    `chartPeriod` is tracked so a background refresh doesn't drop the user's chosen tab.
+  - `AnalyticsCubit` gained an injectable `{cache, fetchStats, fetchEvents}` constructor as a
+    test seam (the stats/events sources are static services, so they're injected as function
+    seams); `AnalyticsCubit()` call sites are unchanged.
+- Verified: `flutter analyze` clean (4 pre-existing infos, zero new). New tests (all green):
+  `test/live_cache_writethrough_test.dart` (worker + officer live-alert write-through via
+  fake repo + in-memory SQLite), `test/analytics_cache_test.dart` (toJson round-trip +
+  cache-first render + offline resilience + cold-cache Loading→Error),
+  `test/key_value_cache_dao_test.dart` (KV get/put/replace/remove). The full cache-suite run
+  is 23 tests passing.
+- Not unit-tested (documented limitation): the `assignWorker` write-through — it calls the
+  real static `AlertsService.assignWorkerToAlert` HTTP method, which throws offline before
+  the cache write is reached, so it can't be exercised without an HTTP seam. Verified by
+  inspection.

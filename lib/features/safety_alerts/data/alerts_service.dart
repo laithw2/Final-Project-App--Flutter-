@@ -4,9 +4,43 @@ import 'package:http/http.dart' as http;
 import '../../../core/network/api_constants.dart';
 import 'alert_model.dart';
 
+/// Payload length above which JSON parsing is offloaded to a background
+/// isolate via [compute]; below it, the isolate hop costs more than the parse
+/// itself, so we decode inline on the main isolate. (WI-1)
+const int _kIsolateParseThreshold = 50 * 1024;
+
+/// Parses a JSON array [msg].body into [AlertModel]s. Top-level so it can run
+/// inside a background isolate via [compute]. When [msg].path is non-null,
+/// [AlertModel.fromJsonWithPath] is used so the alert type can be inferred
+/// from the endpoint path.
+List<AlertModel> _parseAlerts(({String body, String? path}) msg) {
+  final decoded = jsonDecode(msg.body) as List<dynamic>;
+  final path = msg.path;
+  if (path == null) {
+    return decoded
+        .map((e) => AlertModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+  return decoded
+      .map((e) => AlertModel.fromJsonWithPath(e as Map<String, dynamic>, path))
+      .toList();
+}
+
 /// HTTP service for all Worker Alerts API calls.
 class AlertsService {
   AlertsService._();
+
+  /// Decodes a JSON array [body] into [AlertModel]s, offloading the work to a
+  /// background isolate (via [compute]) when the payload is large enough to
+  /// jank the UI thread; small payloads are parsed inline to avoid isolate
+  /// overhead. Pass [path] to decode via [AlertModel.fromJsonWithPath].
+  static Future<List<AlertModel>> _decodeAlerts(String body, {String? path}) {
+    final msg = (body: body, path: path);
+    if (body.length < _kIsolateParseThreshold) {
+      return Future.value(_parseAlerts(msg));
+    }
+    return compute(_parseAlerts, msg);
+  }
 
   // ─── Fetch all alerts for a specific worker ─────────────────────────────
 
@@ -33,10 +67,8 @@ class AlertsService {
     );
 
     if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body) as List<dynamic>;
-      return data
-          .map((e) => AlertModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      // Offload parsing to a background isolate for large payloads (WI-1).
+      return _decodeAlerts(response.body);
     }
 
     throw Exception(
@@ -135,10 +167,7 @@ class AlertsService {
       host: base.host,
       port: base.port,
       path: path,
-      queryParameters: {
-        'limit': limit.toString(),
-        'page': page.toString(),
-      },
+      queryParameters: {'limit': limit.toString(), 'page': page.toString()},
     );
 
     final response = await http.get(
@@ -160,10 +189,7 @@ class AlertsService {
     if (response.statusCode == 200) {
       final body = response.body.trim();
       if (body.isEmpty || body == 'null') return [];
-      final List<dynamic> data = jsonDecode(body) as List<dynamic>;
-      return data
-          .map((e) => AlertModel.fromJsonWithPath(e as Map<String, dynamic>, path))
-          .toList();
+      return _decodeAlerts(body, path: path);
     }
 
     throw Exception(
@@ -213,13 +239,7 @@ class AlertsService {
     if (response.statusCode == 200) {
       final body = response.body.trim();
       if (body.isEmpty || body == 'null') return [];
-      final List<dynamic> data = jsonDecode(body) as List<dynamic>;
-      return data
-          .map((e) => AlertModel.fromJsonWithPath(
-                e as Map<String, dynamic>,
-                basePath,
-              ))
-          .toList();
+      return _decodeAlerts(body, path: basePath);
     }
 
     // 404 = no alerts for this worker/type → treat as empty

@@ -49,6 +49,10 @@ dependencies:
   intl: ^0.19.0
   video_player: ^2.9.3
 
+  # Local cache (offline-first, WI-4a): SQLite + cross-platform path joining.
+  sqflite: ^2.3.0
+  path: ^1.9.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -59,6 +63,9 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+
+  # In-process SQLite (FFI) so the alert-cache DAO can be tested off-device.
+  sqflite_common_ffi: ^2.3.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -12,7 +12,7 @@ class UserAlertSummary {
   factory UserAlertSummary.fromJson(Map<String, dynamic> json) {
     return UserAlertSummary(
       username: json['username'] as String? ?? json['name'] as String? ?? '',
-      count:    (json['count'] as num?)?.toInt() ?? 0,
+      count: (json['count'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -93,26 +93,36 @@ class OfficerDashboardStats {
 
   factory OfficerDashboardStats.fromJson(Map<String, dynamic> json) {
     // Parse optional "violations" or top-level counts
-    final int falls = (json['totalFalls'] as num?)?.toInt() ??
-        (json['falls'] as num?)?.toInt() ?? 0;
-    final int ppe   = (json['totalPPE'] as num?)?.toInt() ??
-        (json['ppe'] as num?)?.toInt() ?? 0;
-    final int zone  = (json['totalZone'] as num?)?.toInt() ??
-        (json['zone'] as num?)?.toInt() ?? 0;
+    final int falls =
+        (json['totalFalls'] as num?)?.toInt() ??
+        (json['falls'] as num?)?.toInt() ??
+        0;
+    final int ppe =
+        (json['totalPPE'] as num?)?.toInt() ??
+        (json['ppe'] as num?)?.toInt() ??
+        0;
+    final int zone =
+        (json['totalZone'] as num?)?.toInt() ??
+        (json['zone'] as num?)?.toInt() ??
+        0;
 
     // The API returns userAlertsSummary as a Map<String, int>:
     //   { "mohammadnemer": 48, "wesam": 1, "Laith At": 8 }
     // We convert each entry to a UserAlertSummary and sort descending.
-    final rawMap = json['userAlertsSummary'] as Map<String, dynamic>?
-        ?? json['userSummary'] as Map<String, dynamic>?
-        ?? <String, dynamic>{};
-    final summary = rawMap.entries
-        .map((e) => UserAlertSummary(
-              username: e.key,
-              count: (e.value as num?)?.toInt() ?? 0,
-            ))
-        .toList()
-      ..sort((a, b) => b.count.compareTo(a.count)); // highest first
+    final rawMap =
+        json['userAlertsSummary'] as Map<String, dynamic>? ??
+        json['userSummary'] as Map<String, dynamic>? ??
+        <String, dynamic>{};
+    final summary =
+        rawMap.entries
+            .map(
+              (e) => UserAlertSummary(
+                username: e.key,
+                count: (e.value as num?)?.toInt() ?? 0,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.count.compareTo(a.count)); // highest first
 
     // Parse stat arrays — default to empty list if null / not a list.
     List<StatDataPoint> parseStats(dynamic raw) {
@@ -124,16 +134,39 @@ class OfficerDashboardStats {
     }
 
     return OfficerDashboardStats(
-      totalFalls:        falls,
-      totalPPE:          ppe,
-      totalZone:         zone,
-      topAlertUser:      json['topAlertUser']      as String? ?? '—',
-      busiestDay:        json['busiestDay']         as String? ?? '—',
-      mostFrequentType:  json['mostFrequentType']   as String? ?? '—',
+      totalFalls: falls,
+      totalPPE: ppe,
+      totalZone: zone,
+      topAlertUser: json['topAlertUser'] as String? ?? '—',
+      busiestDay: json['busiestDay'] as String? ?? '—',
+      mostFrequentType: json['mostFrequentType'] as String? ?? '—',
       userAlertsSummary: summary,
-      dailyStats:        parseStats(json['dailyStats']),
-      weeklyStats:       parseStats(json['weeklyStats']),
-      monthlyStats:      parseStats(json['monthlyStats']),
+      dailyStats: parseStats(json['dailyStats']),
+      weeklyStats: parseStats(json['weeklyStats']),
+      monthlyStats: parseStats(json['monthlyStats']),
     );
+  }
+
+  /// Serializes back into the exact shape [OfficerDashboardStats.fromJson]
+  /// consumes, so a cached blob round-trips losslessly. Used by the analytics
+  /// cache (WI-4d).
+  Map<String, dynamic> toJson() {
+    List<Map<String, dynamic>> pts(List<StatDataPoint> stats) =>
+        stats.map((s) => {'label': s.label, 'count': s.count}).toList();
+    return {
+      'totalFalls': totalFalls,
+      'totalPPE': totalPPE,
+      'totalZone': totalZone,
+      'topAlertUser': topAlertUser,
+      'busiestDay': busiestDay,
+      'mostFrequentType': mostFrequentType,
+      // fromJson reads userAlertsSummary as a { username: count } map.
+      'userAlertsSummary': {
+        for (final u in userAlertsSummary) u.username: u.count,
+      },
+      'dailyStats': pts(dailyStats),
+      'weeklyStats': pts(weeklyStats),
+      'monthlyStats': pts(monthlyStats),
+    };
   }
 }

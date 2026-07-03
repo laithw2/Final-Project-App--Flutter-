@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/services/in_app_notification_service.dart';
 import '../data/alert_model.dart';
+import '../data/alert_cache_dao.dart';
 import '../data/alerts_repository.dart';
 import '../data/alerts_service.dart';
 import 'alert_notification_args.dart';
@@ -29,8 +31,19 @@ enum AlertHistoryFilter { all, ppe, zone, fall }
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AlertsNotifier extends ChangeNotifier {
+  /// [repository] and [cache] are injectable for tests; both default to the
+  /// real implementations so `AlertsNotifier()` keeps working unchanged.
+  AlertsNotifier({AlertsRepository? repository, AlertCacheDao? cache})
+    : _repository = repository ?? const AlertsRepository(),
+      _cache = cache ?? const AlertCacheDao();
+
   // ── Dependencies ────────────────────────────────────────────────────────
-  final AlertsRepository _repository = const AlertsRepository();
+  final AlertsRepository _repository;
+  final AlertCacheDao _cache;
+
+  /// Cache scope key for the current worker feed (`worker:<userId>`), set by
+  /// [loadAlerts] and reused by write-through updates like [confirmAlert].
+  String? _feed;
 
   // ── State fields ─────────────────────────────────────────────────────────
 
@@ -135,41 +148,64 @@ class AlertsNotifier extends ChangeNotifier {
     required String token,
     required String userId,
   }) async {
-    _status = AlertsStatus.loading;
-    _errorMessage = null;
-    notifyListeners();
+    final feed = 'worker:$userId';
+    _feed = feed;
 
+    // 1. Cache-first: with nothing in memory yet, paint cached alerts instantly
+    //    (no spinner). Falls back to the loading state on a cold, empty cache.
+    //    WI-4b.
+    if (_activeAlerts.isEmpty && _confirmedHistory.isEmpty) {
+      final cached = await _cache.getByFeed(feed);
+      if (cached.isNotEmpty) {
+        _replaceAlerts(cached);
+        _status = AlertsStatus.loaded;
+        _recomputeDerived();
+        notifyListeners();
+      } else {
+        _status = AlertsStatus.loading;
+        _errorMessage = null;
+        notifyListeners();
+      }
+    }
+
+    // 2. Background refresh: fetch from the network, update the UI, and upsert
+    //    the cache for next time. On failure keep showing cached data
+    //    (offline-first) — only surface an error when nothing is cached.
     try {
       final all = await _repository.getUnifiedWorkerAlerts(
         userId: userId,
         token: token,
       );
-
-      _activeAlerts.clear();
-      _confirmedHistory.clear();
-
-      for (final alert in all) {
-        if (alert.conf) {
-          _confirmedHistory.add(alert);
-        } else {
-          _activeAlerts.add(alert);
-        }
-      }
-
-      // Already sorted newest-first by the repository, but re-sort each
-      // sub-list independently since we split by conf status.
-      _activeAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      _confirmedHistory.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-
+      _replaceAlerts(all);
       _status = AlertsStatus.loaded;
+      _errorMessage = null;
+      await _cache.upsertAll(feed, all);
     } catch (e) {
-      _status = AlertsStatus.error;
-      _errorMessage = 'خطأ في الاتصال. تأكد من اتصالك بالإنترنت.';
-      debugPrint('AlertsNotifier.loadAlerts error: $e');
+      debugPrint('AlertsNotifier.loadAlerts refresh error: $e');
+      if (_activeAlerts.isEmpty && _confirmedHistory.isEmpty) {
+        _status = AlertsStatus.error;
+        _errorMessage = 'خطأ في الاتصال. تأكد من اتصالك بالإنترنت.';
+      }
     }
 
     _recomputeDerived();
     notifyListeners();
+  }
+
+  /// Clears and re-splits [all] into the active / confirmed lists, each sorted
+  /// newest-first.
+  void _replaceAlerts(List<AlertModel> all) {
+    _activeAlerts.clear();
+    _confirmedHistory.clear();
+    for (final alert in all) {
+      if (alert.conf) {
+        _confirmedHistory.add(alert);
+      } else {
+        _activeAlerts.add(alert);
+      }
+    }
+    _activeAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    _confirmedHistory.sort((a, b) => b.timestamp.compareTo(a.timestamp));
   }
 
   /// Fetches the most-recent alert for the Worker Home screen.
@@ -201,6 +237,11 @@ class AlertsNotifier extends ChangeNotifier {
       if (idx != -1) {
         final confirmed = _activeAlerts.removeAt(idx).copyWithConfirmed();
         _confirmedHistory.insert(0, confirmed); // newest first
+        // Write-through so a screen re-entry reads the confirmed status from
+        // cache rather than the stale active row. WI-4b.
+        if (_feed != null) {
+          await _cache.upsertAll(_feed!, [confirmed]);
+        }
       }
 
       _confirmingIds.remove(alertId);
@@ -226,6 +267,12 @@ class AlertsNotifier extends ChangeNotifier {
     // Also update lastAlert if this is newer
     if (_lastAlert == null || alert.timestamp.isAfter(_lastAlert!.timestamp)) {
       _lastAlert = alert;
+    }
+    // Write-through so a background/foreground toggle or screen re-entry reads
+    // this live alert from cache instead of losing it until the next fetch.
+    // Fire-and-forget: the UI has already been updated in memory. WI-4d.
+    if (_feed != null) {
+      unawaited(_cache.upsertAll(_feed!, [alert]));
     }
     _recomputeDerived();
     notifyListeners();

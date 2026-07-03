@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/services/in_app_notification_service.dart';
+import '../data/alert_cache_dao.dart';
 import '../data/alert_model.dart';
 import '../data/alerts_repository.dart';
 import '../data/alerts_service.dart';
@@ -125,13 +126,23 @@ class OfficerAlertsAssignSuccess extends OfficerAlertsState {
 /// Manages officer alert state: paginated REST fetch via the aggregator
 /// repository, WebSocket real-time push, and manual worker assignment.
 class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
-  OfficerAlertsCubit() : super(const OfficerAlertsInitial());
+  /// [repository] and [cache] are injectable for tests; both default to the
+  /// real implementations so `OfficerAlertsCubit()` keeps working unchanged.
+  OfficerAlertsCubit({AlertsRepository? repository, AlertCacheDao? cache})
+    : _repository = repository ?? const AlertsRepository(),
+      _cache = cache ?? const AlertCacheDao(),
+      super(const OfficerAlertsInitial());
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSubscription;
 
   // ── Dependencies ──────────────────────────────────────────────────────────
-  final AlertsRepository _repository = const AlertsRepository();
+  final AlertsRepository _repository;
+  final AlertCacheDao _cache;
+
+  /// Cache scope key for the active filter combination (e.g. `officer:ppe:unknown`).
+  String get _feed =>
+      'officer:${_currentTypeFilter.name}:${_currentFilter.name}';
 
   // ── token cache (set on first loadAlerts, reused for fetchMore) ───────────
   String _token = '';
@@ -171,7 +182,26 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
   }
 
   Future<void> _loadPage1() async {
-    emit(const OfficerAlertsLoading());
+    final feed = _feed;
+
+    // 1. Cache-first: show cached page 1 instantly (no spinner if cached). WI-4c.
+    final cached = await _cache.getByFeed(feed, limit: _kPageLimit);
+    if (cached.isNotEmpty) {
+      emit(
+        OfficerAlertsLoaded(
+          alerts: cached,
+          currentPage: 1,
+          hasReachedMax: false, // unknown until the network confirms
+          currentFilter: _currentFilter,
+          currentTypeFilter: _currentTypeFilter,
+        ),
+      );
+    } else {
+      emit(const OfficerAlertsLoading());
+    }
+
+    // 2. Background refresh: network page 1 → upsert cache → re-emit. On failure
+    //    keep cached data (offline-first); only error on a cold cache.
     try {
       final result = await _repository.getUnifiedAlerts(
         token: _token,
@@ -180,6 +210,8 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
         filterMode: _currentFilter,
         typeFilter: _currentTypeFilter,
       );
+
+      await _cache.upsertAll(feed, result.alerts);
 
       emit(
         OfficerAlertsLoaded(
@@ -192,11 +224,13 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
       );
     } catch (e) {
       debugPrint('OfficerAlertsCubit._loadPage1 error: $e');
-      emit(
-        const OfficerAlertsError(
-          'خطأ في تحميل التنبيهات. تحقق من اتصالك بالإنترنت.',
-        ),
-      );
+      if (state is! OfficerAlertsLoaded) {
+        emit(
+          const OfficerAlertsError(
+            'خطأ في تحميل التنبيهات. تحقق من اتصالك بالإنترنت.',
+          ),
+        );
+      }
     }
   }
 
@@ -223,6 +257,8 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
         filterMode: _currentFilter,
         typeFilter: _currentTypeFilter,
       );
+
+      await _cache.upsertAll(_feed, result.alerts);
 
       emit(
         current.copyWith(
@@ -322,10 +358,10 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
     // ── Axis 2: Alert type filter ───────────────────────────────────────
     if (_currentTypeFilter != AlertTypeFilter.all) {
       final expectedType = switch (_currentTypeFilter) {
-        AlertTypeFilter.ppe  => AlertType.ppe,
+        AlertTypeFilter.ppe => AlertType.ppe,
         AlertTypeFilter.fall => AlertType.fall,
         AlertTypeFilter.zone => AlertType.zone,
-        AlertTypeFilter.all  => null, // unreachable
+        AlertTypeFilter.all => null, // unreachable
       };
       if (expectedType != null && alert.type != expectedType) {
         return;
@@ -334,6 +370,11 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
 
     final updatedAlerts = [alert, ...current.alerts];
     final updatedNewIds = {...current.newAlertIds, alert.alertId};
+
+    // Write-through so this live alert survives a background/foreground toggle
+    // or screen re-entry (it matched the active filter, so it belongs in this
+    // feed). Fire-and-forget: the state is already updated. WI-4d.
+    unawaited(_cache.upsertAll(_feed, [alert]));
 
     // Preserve all pagination fields — only prepend to the list
     emit(current.copyWith(alerts: updatedAlerts, newAlertIds: updatedNewIds));
@@ -377,15 +418,23 @@ class OfficerAlertsCubit extends Cubit<OfficerAlertsState> {
       );
 
       // 3. Patch the alert in the current list
+      AlertModel? patched;
       final updatedAlerts = previous.alerts.map((a) {
         if (a.alertId == alertId) {
-          return a.copyWithWorker(
+          patched = a.copyWithWorker(
             workerId: workerUserId,
             workerName: workerDisplayName,
           );
+          return patched!;
         }
         return a;
       }).toList();
+
+      // Write-through the patched alert so a re-entry reads the assigned worker
+      // from cache rather than the stale "unknown" row. WI-4d.
+      if (patched != null) {
+        await _cache.upsertAll(_feed, [patched!]);
+      }
 
       final updatedLoaded = previous.copyWith(alerts: updatedAlerts);
 
