@@ -1,10 +1,11 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/widgets/widgets.dart';
 import '../../cubit/officer_alerts_cubit.dart';
 import '../../data/alert_model.dart';
 import '../../data/alerts_service.dart';
@@ -19,10 +20,18 @@ class IncidentDetailView extends StatefulWidget {
     super.key,
     required this.alert,
     required this.token,
+    this.showOfficerActions = true,
   });
 
+  /// The summary alert tapped in a list. Carries every field **except** the
+  /// heavy base64 [AlertModel.imgImage], which is fetched on-demand here.
   final AlertModel alert;
   final String token;
+
+  /// When `true` (officer flow) the confirm CTA and worker-assignment
+  /// affordances are shown. Workers open this screen read-only to view the
+  /// visual evidence of their own violation, so they pass `false`.
+  final bool showOfficerActions;
 
   @override
   State<IncidentDetailView> createState() => _IncidentDetailViewState();
@@ -32,10 +41,47 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
   late AlertModel _alert;
   bool _isConfirming = false;
 
+  /// True while the full alert (incl. base64 image) is being fetched on-demand.
+  bool _isLoadingDetail = false;
+
   @override
   void initState() {
     super.initState();
     _alert = widget.alert;
+    _fetchDetail();
+  }
+
+  // ── On-demand detail fetch ──────────────────────────────────────────────────
+
+  /// Fetches the full alert payload — including the base64 [AlertModel.imgImage]
+  /// that bulk lists no longer return — and swaps it in when it arrives. While
+  /// in flight the image area renders a shimmer skeleton. On failure we keep the
+  /// summary data already in hand and fall back to the image placeholder.
+  Future<void> _fetchDetail() async {
+    // Nothing to resolve for an unknown type or without a token/id
+    // (e.g. the FCM placeholder alert) — just show what we already have.
+    if (_alert.type == AlertType.unknown ||
+        _alert.alertId.isEmpty ||
+        widget.token.isEmpty) {
+      return;
+    }
+
+    setState(() => _isLoadingDetail = true);
+    try {
+      final full = await AlertsService.fetchAlertDetail(
+        token: widget.token,
+        alertId: _alert.alertId,
+        type: _alert.type,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (full != null) _alert = _alert.mergeDetail(full);
+        _isLoadingDetail = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingDetail = false);
+    }
   }
 
   // ── Confirm action ─────────────────────────────────────────────────────────
@@ -58,7 +104,9 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
             ),
             backgroundColor: const Color(0xFF005EA4),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
@@ -74,7 +122,9 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
             ),
             backgroundColor: const Color(0xFFBA1A1A),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
@@ -96,7 +146,7 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
         onWorkerSelected: (worker) async {
           // 1. Optimistically update local state so the UI responds instantly
           final updated = _alert.copyWithWorker(
-            workerId:   worker.id,
+            workerId: worker.id,
             workerName: worker.fullName,
           );
           setState(() => _alert = updated);
@@ -128,7 +178,8 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                 backgroundColor: const Color(0xFF005EA4),
                 behavior: SnackBarBehavior.floating,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 margin: const EdgeInsets.all(16),
                 duration: const Duration(seconds: 30), // dismissed on result
               ),
@@ -137,9 +188,9 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
           // 3. Call the real API via cubit
           try {
             await ctx.read<OfficerAlertsCubit>().assignWorker(
-              alertId:           _alert.alertId,
-              workerUsername:    worker.fullName,  // backend expects username
-              workerUserId:      worker.id,
+              alertId: _alert.alertId,
+              workerUsername: worker.fullName, // backend expects username
+              workerUserId: worker.id,
               workerDisplayName: worker.fullName,
             );
 
@@ -156,7 +207,8 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                   backgroundColor: const Color(0xFF005EA4),
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   margin: const EdgeInsets.all(16),
                 ),
               );
@@ -175,7 +227,8 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                   backgroundColor: const Color(0xFFBA1A1A),
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   margin: const EdgeInsets.all(16),
                 ),
               );
@@ -202,14 +255,19 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
               elevation: 0,
               shadowColor: const Color(0xFF191C1E).withValues(alpha: 0.08),
               leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                    size: 18, color: Color(0xFF191C1E)),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 18,
+                  color: Color(0xFF191C1E),
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
               title: Column(
                 children: [
                   Text(
-                    'مراجعة الحادثة',
+                    widget.showOfficerActions
+                        ? 'مراجعة الحادثة'
+                        : 'تفاصيل التنبيه',
                     style: GoogleFonts.notoKufiArabic(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -236,22 +294,24 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Image / Recording Panel
-                    //    Shown only when the worker was NOT identified at detection time.
-                    //    If known, the officer doesn't need the screenshot to identify them.
-                    if (!_alert.isWorkerKnown) ...[ 
-                      _imagePanel(),
-                      const SizedBox(height: 16),
-                    ],
+                    // 1. Evidence image — now shown for EVERY incident (known
+                    //    and unknown workers alike) as proof of the violation.
+                    //    Fetched on-demand; shows a shimmer skeleton while loading.
+                    _imagePanel(),
+                    const SizedBox(height: 16),
 
-                    // 2. Worker Profile Card
-                    _workerProfileCard(context),
-                    const SizedBox(height: 12),
+                    // 2. Worker Profile Card — officer flow only. A worker
+                    //    viewing their own violation doesn't need to identify
+                    //    themselves, and their alert carries no name/id, which
+                    //    would otherwise render a misleading "unknown worker".
+                    if (widget.showOfficerActions) ...[
+                      _workerProfileCard(context),
+                      const SizedBox(height: 12),
+                    ],
 
                     // 3. Alert Details Card
                     _alertDetailsCard(),
                     const SizedBox(height: 12),
-
 
                     // 5. Status card
                     _statusCard(),
@@ -262,8 +322,10 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
           ],
         ),
 
-        // ── Sticky Confirm CTA ────────────────────────────────────────────────
-        bottomNavigationBar: _bottomCta(context),
+        // ── Sticky Confirm CTA (officer flow only; workers view read-only) ────
+        bottomNavigationBar: widget.showOfficerActions
+            ? _bottomCta(context)
+            : null,
       ),
     );
   }
@@ -271,6 +333,12 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
   // ── Widget builders ───────────────────────────────────────────────────────
 
   Widget _imagePanel() {
+    // While the on-demand payload is in flight, show a shimmer skeleton so the
+    // screen feels instant and never freezes waiting for the base64 image.
+    if (_isLoadingDetail) {
+      return const ShimmerBox(height: 200, borderRadius: 16);
+    }
+
     return Container(
       width: double.infinity,
       height: 200,
@@ -284,18 +352,45 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
   }
 
   Widget _resolveImage() {
-    if (_alert.imgImage != null && _alert.imgImage!.isNotEmpty) {
-      Uint8List? bytes;
-      try {
-        bytes = base64Decode(_alert.imgImage!);
-      } catch (_) {}
-
-      if (bytes != null) {
-        return Image.memory(bytes, fit: BoxFit.cover, width: double.infinity);
+    final raw = _alert.imgImage;
+    if (raw != null && raw.isNotEmpty) {
+      final bytes = _decodeImageBytes(raw);
+      if (bytes != null && bytes.isNotEmpty) {
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          // A test/placeholder alert may carry a truncated or non-image
+          // payload; decode failures fall back to the placeholder instead of
+          // throwing "Invalid image data" onto the screen.
+          errorBuilder: (_, _, _) => _imageUnavailablePlaceholder(),
+        );
       }
     }
 
-    // Stylised placeholder
+    return _imageUnavailablePlaceholder();
+  }
+
+  /// Decodes the alert's [AlertModel.imgImage] into raw bytes, tolerating a
+  /// `data:image/...;base64,` URI prefix and any embedded whitespace/newlines
+  /// (MIME-wrapped base64). Returns null when the string isn't valid base64.
+  Uint8List? _decodeImageBytes(String raw) {
+    var data = raw.trim();
+    if (data.startsWith('data:')) {
+      final comma = data.indexOf(',');
+      if (comma != -1) data = data.substring(comma + 1);
+    }
+    data = data.replaceAll(RegExp(r'\s'), '');
+    try {
+      return base64Decode(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Stylised "no screenshot" placeholder, shared by the empty and decode-error
+  // paths in [_resolveImage].
+  Widget _imageUnavailablePlaceholder() {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -367,7 +462,9 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
               child: Icon(
                 isUnknown ? Icons.person_off_outlined : Icons.person_rounded,
                 size: 28,
-                color: isUnknown ? const Color(0xFFD97706) : const Color(0xFF005EA4),
+                color: isUnknown
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFF005EA4),
               ),
             ),
           ),
@@ -403,12 +500,15 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
             ),
           ),
 
-          // Assign button (if unknown)
-          if (isUnknown) ...[
+          // Assign button (officer flow, unknown worker only)
+          if (widget.showOfficerActions && isUnknown) ...[
             GestureDetector(
               onTap: () => _showWorkerSelectionSheet(context),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF005EA4), Color(0xFF0077CE)],
@@ -454,14 +554,19 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _chip(_alert.typeArabic,
-                  bgColor: _alert.typeBgColor, textColor: _alert.typeColor,
-                  icon: _alert.typeIcon),
+              _chip(
+                _alert.typeArabic,
+                bgColor: _alert.typeBgColor,
+                textColor: _alert.typeColor,
+                icon: _alert.typeIcon,
+              ),
               if (_alert.severity != null)
-                _chip(_alert.severityArabic,
-                    bgColor: const Color(0xFFFFDAD6),
-                    textColor: const Color(0xFF93000A),
-                    icon: Icons.warning_rounded),
+                _chip(
+                  _alert.severityArabic,
+                  bgColor: const Color(0xFFFFDAD6),
+                  textColor: const Color(0xFF93000A),
+                  icon: Icons.warning_rounded,
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -480,11 +585,19 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
           // Extra detail rows
           if (_alert.type == AlertType.ppe && _alert.missingItem != null) ...[
             const SizedBox(height: 10),
-            _detailRow(Icons.engineering_rounded, 'العنصر المفقود', _alert.missingItem!),
+            _detailRow(
+              Icons.engineering_rounded,
+              'العنصر المفقود',
+              _alert.missingItem!,
+            ),
           ],
           if (_alert.type == AlertType.zone && _alert.zoneId != null) ...[
             const SizedBox(height: 10),
-            _detailRow(Icons.location_on_outlined, 'المنطقة', 'المنطقة ${_alert.zoneId}'),
+            _detailRow(
+              Icons.location_on_outlined,
+              'المنطقة',
+              'المنطقة ${_alert.zoneId}',
+            ),
           ],
         ],
       ),
@@ -597,20 +710,26 @@ class _IncidentDetailViewState extends State<IncidentDetailView> {
                 backgroundColor: Colors.transparent,
                 shadowColor: Colors.transparent,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
               child: _isConfirming
                   ? const SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: Colors.white),
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.check_circle_outline_rounded,
-                            color: Colors.white, size: 20),
+                        const Icon(
+                          Icons.check_circle_outline_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'تأكيد الحادثة',
@@ -775,13 +894,13 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
       // Filter workers only (role == 2)
       final workers = users.where((u) => u.role == 2).toList();
       setState(() {
-        _workers  = workers;
+        _workers = workers;
         _filtered = workers;
-        _loading  = false;
+        _loading = false;
       });
     } catch (e) {
       setState(() {
-        _error   = 'فشل في تحميل قائمة العمال';
+        _error = 'فشل في تحميل قائمة العمال';
         _loading = false;
       });
     }
@@ -791,9 +910,11 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
     final query = _searchController.text.toLowerCase();
     setState(() {
       _filtered = _workers
-          .where((w) =>
-              w.fullName.toLowerCase().contains(query) ||
-              w.username.toLowerCase().contains(query))
+          .where(
+            (w) =>
+                w.fullName.toLowerCase().contains(query) ||
+                w.username.toLowerCase().contains(query),
+          )
           .toList();
     });
   }
@@ -833,8 +954,11 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
                   children: [
-                    const Icon(Icons.people_outline_rounded,
-                        size: 20, color: Color(0xFF005EA4)),
+                    const Icon(
+                      Icons.people_outline_rounded,
+                      size: 20,
+                      color: Color(0xFF005EA4),
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'اختيار عامل',
@@ -866,12 +990,17 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
                       color: const Color(0xFF717880),
                     ),
                     hintTextDirection: TextDirection.rtl,
-                    prefixIcon: const Icon(Icons.search_rounded,
-                        color: Color(0xFF717880), size: 20),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: Color(0xFF717880),
+                      size: 20,
+                    ),
                     filled: true,
                     fillColor: const Color(0xFFF2F4F6),
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
@@ -879,7 +1008,9 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(
-                          color: Color(0xFF005EA4), width: 2),
+                        color: Color(0xFF005EA4),
+                        width: 2,
+                      ),
                     ),
                   ),
                 ),
@@ -887,9 +1018,7 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
               const SizedBox(height: 12),
 
               // ── List ─────────────────────────────────────────────────────
-              Expanded(
-                child: _buildList(controller),
-              ),
+              Expanded(child: _buildList(controller)),
             ],
           ),
         ),
@@ -920,7 +1049,10 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
       return Center(
         child: Text(
           'لا توجد نتائج مطابقة',
-          style: GoogleFonts.cairo(fontSize: 14, color: const Color(0xFF717880)),
+          style: GoogleFonts.cairo(
+            fontSize: 14,
+            color: const Color(0xFF717880),
+          ),
         ),
       );
     }
@@ -944,7 +1076,8 @@ class _WorkerSelectionSheetState extends State<_WorkerSelectionSheet> {
               color: const Color(0xFFF7F9FB),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                  color: const Color(0xFFC0C7D0).withValues(alpha: 0.3)),
+                color: const Color(0xFFC0C7D0).withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               children: [

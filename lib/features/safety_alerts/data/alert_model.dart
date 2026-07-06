@@ -206,6 +206,32 @@ class AlertModel {
     workerId: workerId,
   );
 
+  /// Overlays a freshly-fetched [detail] payload (from the on-demand
+  /// single-alert endpoint) onto this summary alert. Detail values win —
+  /// most importantly the base64 [imgImage] that lists no longer carry — but
+  /// where a detail field comes back empty/null we keep the value already shown
+  /// from the list so nothing regresses to blank. [timestamp] is kept from the
+  /// summary (reliable) and [conf] stays confirmed if either source says so
+  /// (confirmation is one-way in this app).
+  AlertModel mergeDetail(AlertModel detail) => AlertModel(
+    alertId: alertId,
+    type: detail.type != AlertType.unknown ? detail.type : type,
+    rawType: detail.rawType.isNotEmpty ? detail.rawType : rawType,
+    name: detail.name.isNotEmpty ? detail.name : name,
+    timestamp: timestamp,
+    conf: detail.conf || conf,
+    missingItem: detail.missingItem ?? missingItem,
+    severity: detail.severity ?? severity,
+    zoneId: detail.zoneId ?? zoneId,
+    imgImage: (detail.imgImage != null && detail.imgImage!.isNotEmpty)
+        ? detail.imgImage
+        : imgImage,
+    message: detail.message.isNotEmpty ? detail.message : message,
+    workerId: (detail.workerId != null && detail.workerId!.isNotEmpty)
+        ? detail.workerId
+        : workerId,
+  );
+
   /// Returns a copy with an assigned [workerId] and display [name].
   AlertModel copyWithWorker({
     required String workerId,

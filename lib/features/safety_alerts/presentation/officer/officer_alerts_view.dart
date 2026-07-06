@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -777,15 +774,6 @@ class _AlertCard extends StatelessWidget {
                   ],
                 ),
               ),
-
-              // ── Image area (only when worker is unknown) ──────────────────
-              if (!alert.isWorkerKnown)
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(16),
-                  ),
-                  child: _imageArea()!,
-                ),
             ],
           ),
         ),
@@ -916,65 +904,4 @@ class _AlertCard extends StatelessWidget {
     );
   }
 
-  /// Returns the image widget to display, or null if it should be hidden.
-  /// Returns null when the worker is known (image not needed for identification).
-  Widget? _imageArea() {
-    // Business rule: hide screenshot when worker was already identified by AI
-    if (alert.isWorkerKnown) return null;
-
-    if (alert.imgImage == null || alert.imgImage!.isEmpty) {
-      return _noScreenshotPlaceholder();
-    }
-
-    // Try to decode base64
-    Uint8List? bytes;
-    try {
-      bytes = base64Decode(alert.imgImage!);
-    } catch (_) {
-      // Not base64 — might be a URL; show placeholder for now
-    }
-
-    if (bytes != null) {
-      return Image.memory(
-        bytes,
-        width: double.infinity,
-        height: 160,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            _noScreenshotPlaceholder(),
-      );
-    }
-
-    return _noScreenshotPlaceholder();
-  }
-
-  Widget _noScreenshotPlaceholder() {
-    return Container(
-      width: double.infinity,
-      height: 90,
-      decoration: const BoxDecoration(
-        color: Color(0xFFF2F4F6),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.videocam_off_outlined,
-            size: 22,
-            color: Color(0xFF717880),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'لا توجد لقطة شاشة لهذا التنبيه',
-            style: GoogleFonts.cairo(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF717880),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

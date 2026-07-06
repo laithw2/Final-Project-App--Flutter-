@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../safety_alerts/cubit/alerts_notifier.dart';
 import '../../safety_alerts/data/alert_model.dart';
+import '../../safety_alerts/presentation/officer/incident_detail_view.dart';
 
 /// Displays confirmed (history) alerts for the logged-in worker.
 /// Driven by [AlertsNotifier]; supports type-based filtering.
 class WorkerHistoryView extends StatelessWidget {
-  const WorkerHistoryView({super.key, required this.notifier});
+  const WorkerHistoryView({
+    super.key,
+    required this.notifier,
+    required this.token,
+  });
 
   final AlertsNotifier notifier;
+
+  /// Threaded into the read-only incident detail so a worker can fetch the
+  /// on-demand evidence image for a past violation.
+  final String token;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +139,8 @@ class WorkerHistoryView extends StatelessWidget {
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   itemCount: filtered.length,
-                  itemBuilder: (_, i) => _buildTimelineEntry(
+                  itemBuilder: (context, i) => _buildTimelineEntry(
+                    context,
                     filtered[i],
                     isLast: i == filtered.length - 1,
                   ),
@@ -339,177 +349,201 @@ class WorkerHistoryView extends StatelessWidget {
 
   // ── Timeline entry ────────────────────────────────────────────────────────
 
-  Widget _buildTimelineEntry(AlertModel entry, {required bool isLast}) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Timeline column ────────────────────────────────────────────
-          SizedBox(
-            width: 44,
-            child: Column(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: entry.typeBgColor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: entry.typeColor.withValues(alpha: 0.15),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Icon(entry.typeIcon, size: 22, color: entry.typeColor),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            entry.typeColor.withValues(alpha: 0.3),
-                            const Color(0xFFC0C7D0).withValues(alpha: 0.2),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(1),
-                      ),
-                    ),
-                  ),
-                if (isLast) const SizedBox(height: 8),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-
-          // ── Card ───────────────────────────────────────────────────────
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF191C1E).withValues(alpha: 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Badge + time
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: entry.typeBgColor,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            entry.typeArabic,
-                            style: GoogleFonts.cairo(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: entry.typeColor,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            Text(
-                              entry.formattedTime,
-                              style: GoogleFonts.cairo(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF717880),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // Confirmed check
-                            Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFD3E4FF),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.check_rounded,
-                                size: 10,
-                                color: Color(0xFF005EA4),
-                              ),
-                            ),
-                          ],
+  Widget _buildTimelineEntry(
+    BuildContext context,
+    AlertModel entry, {
+    required bool isLast,
+  }) {
+    return GestureDetector(
+      onTap: () => _openDetail(context, entry),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Timeline column ────────────────────────────────────────────
+            SizedBox(
+              width: 44,
+              child: Column(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: entry.typeBgColor,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: entry.typeColor.withValues(alpha: 0.15),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-
-                    // Title
-                    Text(
-                      entry.typeArabic,
-                      style: GoogleFonts.notoKufiArabic(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF191C1E),
-                        height: 1.3,
+                    child: Icon(
+                      entry.typeIcon,
+                      size: 22,
+                      color: entry.typeColor,
+                    ),
+                  ),
+                  if (!isLast)
+                    Expanded(
+                      child: Container(
+                        width: 2,
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              entry.typeColor.withValues(alpha: 0.3),
+                              const Color(0xFFC0C7D0).withValues(alpha: 0.2),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(1),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                  if (isLast) const SizedBox(height: 8),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
 
-                    // Body
-                    Text(
-                      entry.message,
-                      style: GoogleFonts.cairo(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                        color: const Color(0xFF48626E),
-                        height: 1.6,
+            // ── Card ───────────────────────────────────────────────────────
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF191C1E).withValues(alpha: 0.04),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
                       ),
-                    ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Badge + time
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: entry.typeBgColor,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              entry.typeArabic,
+                              style: GoogleFonts.cairo(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: entry.typeColor,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Text(
+                                entry.formattedTime,
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF717880),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // Confirmed check
+                              Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFD3E4FF),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 10,
+                                  color: Color(0xFF005EA4),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
 
-                    // Extra metadata
-                    if (entry.type == AlertType.zone &&
-                        entry.zoneId != null) ...[
-                      const SizedBox(height: 6),
-                      _infoRow(
-                        Icons.location_on_outlined,
-                        'المنطقة ${entry.zoneId}',
+                      // Title
+                      Text(
+                        entry.typeArabic,
+                        style: GoogleFonts.notoKufiArabic(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF191C1E),
+                          height: 1.3,
+                        ),
                       ),
-                    ],
-                    if (entry.type == AlertType.ppe &&
-                        entry.missingItem != null) ...[
                       const SizedBox(height: 6),
-                      _infoRow(Icons.label_outline, entry.missingItem!),
+
+                      // Body
+                      Text(
+                        entry.message,
+                        style: GoogleFonts.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: const Color(0xFF48626E),
+                          height: 1.6,
+                        ),
+                      ),
+
+                      // Extra metadata
+                      if (entry.type == AlertType.zone &&
+                          entry.zoneId != null) ...[
+                        const SizedBox(height: 6),
+                        _infoRow(
+                          Icons.location_on_outlined,
+                          'المنطقة ${entry.zoneId}',
+                        ),
+                      ],
+                      if (entry.type == AlertType.ppe &&
+                          entry.missingItem != null) ...[
+                        const SizedBox(height: 6),
+                        _infoRow(Icons.label_outline, entry.missingItem!),
+                      ],
+                      if (entry.type == AlertType.fall &&
+                          entry.severity != null) ...[
+                        const SizedBox(height: 6),
+                        _infoRow(Icons.warning_outlined, entry.severityArabic),
+                      ],
                     ],
-                    if (entry.type == AlertType.fall &&
-                        entry.severity != null) ...[
-                      const SizedBox(height: 6),
-                      _infoRow(Icons.warning_outlined, entry.severityArabic),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(BuildContext context, AlertModel entry) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => IncidentDetailView(
+          alert: entry,
+          token: token,
+          showOfficerActions: false,
+        ),
       ),
     );
   }

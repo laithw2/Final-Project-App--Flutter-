@@ -162,7 +162,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen>
       case 1:
         return WorkerAlertsView(notifier: _notifier, token: token);
       case 2:
-        return WorkerHistoryView(notifier: _notifier);
+        return WorkerHistoryView(notifier: _notifier, token: token);
       case 3:
         return ProfileView(token: token);
       default:

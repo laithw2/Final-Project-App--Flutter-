@@ -39,6 +39,14 @@ class ApiConstants {
   static const String fallUnknownAlertsPath = '/api/fall-alerts/getAlertsToConfirm';
   static const String zoneUnknownAlertsPath = '/api/zone-alerts/getAlertsToConfirm';
 
+  // Alerts — Single-alert detail (imgImage / full payload), fetched on-demand
+  // when a card is tapped. The alert id is appended to the prefix, e.g.
+  //   GET /api/ppe-alerts/{alertId}
+  // Bulk list endpoints above no longer return the heavy base64 image.
+  static const String ppeAlertDetailPath  = '/api/ppe-alerts/';
+  static const String fallAlertDetailPath = '/api/fall-alerts/';
+  static const String zoneAlertDetailPath = '/api/zone-alerts/';
+
   // Dashboard — Officer analytics summary
   static const String officerDashboardPath = '/api/dashboard/officerDashboard';
 

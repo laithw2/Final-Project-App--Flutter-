@@ -26,6 +26,17 @@ List<AlertModel> _parseAlerts(({String body, String? path}) msg) {
       .toList();
 }
 
+/// Parses a single JSON object [msg].body into an [AlertModel]. Top-level so it
+/// can run inside a background isolate via [compute] — the on-demand detail
+/// payload carries a heavy base64 image, so a large decode is offloaded off the
+/// UI thread just like the list parser above. The type is inferred from
+/// [msg].path when the JSON omits a `type` field.
+AlertModel? _parseAlertDetail(({String body, String path}) msg) {
+  final decoded = jsonDecode(msg.body);
+  if (decoded == null) return null;
+  return AlertModel.fromJsonWithPath(decoded as Map<String, dynamic>, msg.path);
+}
+
 /// HTTP service for all Worker Alerts API calls.
 class AlertsService {
   AlertsService._();
@@ -194,6 +205,73 @@ class AlertsService {
 
     throw Exception(
       'Failed to load alerts from $path (${response.statusCode}): ${response.body}',
+    );
+  }
+
+  // ─── On-demand single-alert detail (imgImage) ────────────────────────────
+
+  /// Fetches the full payload for a single alert — crucially including the
+  /// heavy base64 `imgImage` that the bulk list endpoints no longer return.
+  ///
+  ///   GET /api/ppe-alerts/{alertId}
+  ///   GET /api/fall-alerts/{alertId}
+  ///   GET /api/zone-alerts/{alertId}
+  ///
+  /// The path prefix is chosen from [type]. Returns `null` when the type is
+  /// unknown (no endpoint to resolve), or when the backend responds 404 / with
+  /// an empty / `"null"` body — matching the alert-endpoint "no data" quirk.
+  /// A large payload is decoded on a background isolate (see [_parseAlertDetail]).
+  static Future<AlertModel?> fetchAlertDetail({
+    required String token,
+    required String alertId,
+    required AlertType type,
+  }) async {
+    final prefix = switch (type) {
+      AlertType.ppe => ApiConstants.ppeAlertDetailPath,
+      AlertType.fall => ApiConstants.fallAlertDetailPath,
+      AlertType.zone => ApiConstants.zoneAlertDetailPath,
+      AlertType.unknown => null,
+    };
+    if (prefix == null || alertId.isEmpty) return null;
+
+    final base = Uri.parse(ApiConstants.baseUrl);
+    final uri = Uri(
+      scheme: base.scheme,
+      host: base.host,
+      port: base.port,
+      path: '$prefix$alertId',
+    );
+
+    final response = await http.get(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    debugPrint('── fetchAlertDetail RESPONSE ────────────────────────────────');
+    debugPrint('  Path   : $prefix$alertId');
+    debugPrint('  Status : ${response.statusCode}');
+    debugPrint('  Length : ${response.body.length} bytes');
+    debugPrint('─────────────────────────────────────────────────────────────');
+
+    if (response.statusCode == 200) {
+      final body = response.body.trim();
+      if (body.isEmpty || body == 'null') return null;
+      final msg = (body: body, path: prefix);
+      if (body.length < _kIsolateParseThreshold) {
+        return _parseAlertDetail(msg);
+      }
+      return compute(_parseAlertDetail, msg);
+    }
+
+    // 404 = alert no longer exists → treat as no data.
+    if (response.statusCode == 404) return null;
+
+    throw Exception(
+      'Failed to load alert detail from $prefix$alertId '
+      '(${response.statusCode}): ${response.body}',
     );
   }
 
